@@ -4,7 +4,6 @@ import {
   causalEligibility,
   recordNarrativeMemory,
   validateCausalCatalog,
-  withCausalContinuity,
 } from "../app/narrative-causality.ts";
 import { linkedStoryDeveloperEvents } from "../app/event-library.ts";
 import { causalLifeEvents } from "../app/causal-life-events.ts";
@@ -63,7 +62,7 @@ test("后续节点不会早于前因，也不会在有效窗口外补触发", ()
   );
 });
 
-test("后续事件会显示玩家真实选择和结果，而不是通用前情", () => {
+test("回忆保留真实选择供因果判断，后续事件正文独立", () => {
   const event = causalLifeEvents.find(
     (item) => item.id === "keepsake-camera-developed-joined",
   );
@@ -78,10 +77,9 @@ test("后续事件会显示玩家真实选择和结果，而不是通用前情",
     chainId: "keepsake-camera",
     chainStep: 1,
   });
-  const continued = withCausalContinuity(event, [memory]);
-  assert.match(continued.body[0], /第18周/);
-  assert.match(continued.body[0], /把桌椅推开/);
-  assert.match(continued.body[0], /只属于那天的教室/);
+  assert.match(memory.choiceTitle, /把桌椅推开/);
+  assert.match(memory.result, /只属于那天的教室/);
+  assert.doesNotMatch(event.body[0], /前情记忆/);
 });
 
 test("长期不联系会逐渐淡去，稳定维护不会无限抬高关系", () => {

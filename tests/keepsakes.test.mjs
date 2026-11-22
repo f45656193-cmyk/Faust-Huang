@@ -53,6 +53,17 @@ test("白色物品没有奖励，金色同时包含功能型与纯纪念型", ()
   );
 });
 
+test("暂停到校结局不赠送没经历过的高考或录取纪念物", () => {
+  const close = [{ route: "dating", bond: 70, trust: 60 }];
+  const unlocks = (postCareer) => newlyUnlockedKeepsakes(context({ postCareer, relationships: close }), {}).map(({ id }) => id);
+  const paused = unlocks({ stage: "ending" });
+  for (const id of ["gaokao-ticket", "admission-letter", "after-admission-letter"]) assert.ok(!paused.includes(id));
+  assert.ok(unlocks({ stage: "gaokao" }).includes("gaokao-ticket"));
+  const recommendation = unlocks({ stage: "ending", admissionRoute: "国家集训队保送" });
+  assert.ok(recommendation.includes("admission-letter") && recommendation.includes("after-admission-letter"));
+  assert.ok(!recommendation.includes("gaokao-ticket"));
+});
+
 test("所有一次性道具奖励总量受控，不足以替代正常行动", () => {
   const totals = {};
   for (const item of keepsakeDefinitions) {

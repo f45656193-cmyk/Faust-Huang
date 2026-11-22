@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { nationalParticipantCount } from "../app/national-rules.ts";
 
 async function render() {
   const workerUrl = new URL("../dist/server/index.js", import.meta.url);
@@ -34,15 +35,20 @@ test("server-renders the biology olympiad simulator start screen", async () => {
   assert.match(html, /竞赛教练之子/);
   assert.match(html, /中考状元/);
   assert.match(html, /世界种子/);
+  assert.match(html, /<input[^>]+id="seed"[^>]+value=""/);
+  assert.doesNotMatch(html, /BIO-527184/);
   assert.match(html, /生成档案/);
+  assert.match(html, /HUMANITY BUILD · (?:<!-- -->)?1\.2\.0(?:<|$)/);
+  assert.doesNotMatch(html, />剧情文本编辑器<\/button>|aria-label="开发者剧情文本编辑器"|1\.2\.0-dev/);
 });
 
 test("keeps the ten-slot save archive and competition systems in source", async () => {
-  const [page, data, postCareer, nationalRules] = await Promise.all([
+  const [page, data, postCareer, nationalRules, postEndingText] = await Promise.all([
     readFile(new URL("../app/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/game-data.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/post-career.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/national-rules.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/post-ending-text.ts", import.meta.url), "utf8"),
   ]);
 
   assert.match(page, /Array\.from\(\{ length: 10 \}/);
@@ -50,7 +56,8 @@ test("keeps the ten-slot save archive and competition systems in source", async 
   assert.match(page, /自动续玩档/);
   assert.match(page, /simulateProvincialExam/);
   assert.match(page, /simulateNationalExam/);
-  assert.match(page, /近六百人/);
+  assert.equal(nationalParticipantCount(0), 580);
+  assert.equal(nationalParticipantCount(40), 620);
   assert.match(page, /experimentModules/);
   assert.match(page, /slackDependence/);
   assert.match(page, /achievementDefinitions/);
@@ -61,7 +68,7 @@ test("keeps the ten-slot save archive and competition systems in source", async 
   assert.match(postCareer, /国家集训队保送/);
   assert.match(nationalRules, /NATIONAL_GOLD_CUTOFF = 150/);
   assert.match(nationalRules, /NATIONAL_SILVER_CUTOFF = 410/);
-  assert.match(postCareer, /国际生物学竞赛/);
+  assert.match(postEndingText, /国际生物学竞赛/);
   assert.match(postCareer, /休学结局/);
   assert.match(postCareer, /退学结局/);
 });

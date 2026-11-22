@@ -1,4 +1,5 @@
 export type SupplementaryModule = "module1" | "module2" | "module3" | "module4";
+export const SUPPLEMENTARY_MASTERY_CEILING = 82;
 
 export type SupplementaryBook = {
   id: string;
@@ -37,7 +38,9 @@ export function defaultSupplementaryBookStudy(): Record<string, SupplementaryBoo
 
 export function effectiveSupplementaryMastery(state?: SupplementaryBookState) {
   if (!state?.unlocked) return 0;
-  return Math.round(state.mastery * state.retention) / 100;
+  const mastery = Math.max(0, Math.min(SUPPLEMENTARY_MASTERY_CEILING, state.mastery));
+  const retention = Math.max(0, Math.min(100, state.retention));
+  return Math.round(mastery * retention) / 100;
 }
 
 export function supplementaryExamBonus(

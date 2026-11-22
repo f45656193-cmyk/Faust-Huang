@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { rivals } from "../app/game-data.ts";
+import { externalContactTag, externalRelationshipDeveloperEvents, externalRelationshipProfile, nextExternalRelationshipEvent } from "../app/external-relationships.ts";
+import { campusRelationshipDeveloperEvents, nextCampusRelationshipDay } from "../app/campus-relationship-days.ts";
 import {
   applyRelationshipChoice,
   defaultRelationship,
@@ -32,6 +35,63 @@ const rival = {
   hiddenStrength: "证据链完整",
   revealSocial: 0,
 };
+
+test("外校从旧书摊开始，外省线上认识；一方没留联系方式就没有后续", () => {
+  const candidate = (id) => ({
+    rival: { ...rivals.find((rival) => rival.id === id), name: id === "rival-gu" ? "顾同学" : "何同学" },
+    gender: "male", personalityKey: externalRelationshipProfile(id).key,
+  });
+  const baseline = { seed: "DISTANCE-A", roll: () => 0.12, social: 58, familySupport: 70, pocketMoney: 120, week: 22, playerGender: "female",
+    relationships: {}, retiredRivalIds: [], resolvedEvents: [], storyTags: [] };
+  const local = nextExternalRelationshipEvent({ ...baseline, candidates: [candidate("rival-he")] });
+  assert.match(local.title, /旧书摊/);
+  assert(local.choices[0].effects.tags.includes(externalContactTag("rival-he")));
+  assert(!local.choices[1].effects.tags.includes(externalContactTag("rival-he")));
+  assert.equal(nextExternalRelationshipEvent({ ...baseline, candidates: [candidate("rival-gu")] }), null);
+  const distant = candidate("rival-gu");
+  const first = nextExternalRelationshipEvent({ ...baseline, week: 27, candidates: [distant] });
+  assert.match(first.body[0], /顾同学住在外省/);
+  assert(!/国赛/.test(first.body[0]));
+  const meet = { ...baseline, week: 30, candidates: [distant], resolvedEvents: [first.id], storyTags: [`event-week:${first.id}:27`] };
+  const earlyBond = { ...defaultRelationship("DISTANCE-A", distant.rival.id), meaningfulInteractions: 3, lastMeaningfulWeek: 29, bond: 25, trust: 20 };
+  assert.equal(nextExternalRelationshipEvent({ ...meet, relationships: { [distant.rival.id]: earlyBond } }), null);
+  const contacted = { ...meet, storyTags: [...meet.storyTags, externalContactTag(distant.rival.id)] };
+  const talk = nextExternalRelationshipEvent({ ...contacted, relationships: { [distant.rival.id]: earlyBond } });
+  assert.match(talk.title, /一通电话/);
+  const crush = applyRelationshipChoice(earlyBond, talk.choices[0].id, 30);
+  assert.equal(crush.route, "crush");
+  const waiting = { ...contacted, week: 33, resolvedEvents: [first.id, talk.id], storyTags: [...contacted.storyTags, `event-week:${talk.id}:30`], relationships: { [distant.rival.id]: crush } };
+  const answer = nextExternalRelationshipEvent(waiting);
+  assert.match(answer.choices[0].title, /异地交往/);
+  const otherPartner = { ...defaultRelationship(), route: "dating" };
+  assert.equal(nextExternalRelationshipEvent({ ...waiting, relationships: { ...waiting.relationships, other: otherPartner } }), null);
+  const dating = applyRelationshipChoice(crush, answer.choices[0].id, 33);
+  const afterAnswer = { ...waiting, week: 36, resolvedEvents: [...waiting.resolvedEvents, answer.id], storyTags: [...waiting.storyTags, `event-week:${answer.id}:33`], relationships: { [distant.rival.id]: dating } };
+  const everyday = nextExternalRelationshipEvent(afterAnswer);
+  assert.match(everyday.choices[1].result, /字幕/);
+  const afterDay = { ...afterAnswer, week: 39, resolvedEvents: [...afterAnswer.resolvedEvents, everyday.id],
+    storyTags: [...afterAnswer.storyTags, `event-week:${everyday.id}:36`, ...everyday.choices[0].effects.tags],
+    relationships: { [distant.rival.id]: applyRelationshipChoice(dating, everyday.choices[0].id, 36) } };
+  assert.equal(nextExternalRelationshipEvent({ ...afterDay, pocketMoney: 45 }), null);
+  assert.match(nextExternalRelationshipEvent(afterDay).id, /external-visit$/);
+  const drift = nextExternalRelationshipEvent({ ...afterAnswer, week: 40, resolvedEvents: [...afterAnswer.resolvedEvents, everyday.id] });
+  assert.match(drift.title, /语音/);
+  assert.equal(externalRelationshipDeveloperEvents([distant, candidate("rival-he")]).length, 11);
+});
+
+test("同校恋爱日常按性格独立写，并等到已经在交往且近期有联系", () => {
+  const candidates = ["reserved", "warm", "competitive", "playful", "curious"].map((personalityKey) =>
+    ({ rival: { ...rival, id: `test-${personalityKey}` }, gender: "male", personalityKey }));
+  const catalog = campusRelationshipDeveloperEvents(candidates);
+  assert.equal(new Set(catalog.map((event) => event.body[0])).size, 5);
+  assert(catalog.every((event) => event.choices.length === 2 && !/联赛|国赛|模考/.test(event.body[0])));
+  const id = candidates[0].rival.id;
+  const dating = { ...defaultRelationship("TEST", id), route: "dating", meaningfulInteractions: 8, lastMeaningfulWeek: 20 };
+  assert.equal(nextCampusRelationshipDay(25, candidates, { [id]: dating }, [], () => 0), null);
+  const current = nextCampusRelationshipDay(22, candidates, { [id]: dating }, [], () => 0);
+  assert.equal(current.id, catalog[0].id);
+  assert.equal(nextCampusRelationshipDay(22, candidates, { [id]: dating }, [current.id], () => 0), null);
+});
 
 function context({ seed = "REL-1", gender = "female", relation, resolved = [], week = 8, tags = [], san = 70 } = {}) {
   return {

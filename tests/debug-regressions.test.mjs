@@ -162,7 +162,7 @@ test("monthly pocket money and weekly chocolate limits are settled in gameplay",
 
   assert.match(page, /week % 4 === 0 \? selected\.stats\.monthlyPocketMoney : 0/);
   assert.match(page, /本月零花钱到账 ¥\$\{monthlyPocketMoney\}/);
-  assert.match(page, /每四周固定到账 ¥/);
+  assert.match(page, /<dt>每四周固定到账<\/dt>\s*<dd>\+¥\{formatNumber\(selected.stats.monthlyPocketMoney\)\}<\/dd>/);
   assert.match(page, /const weeklySingleUse = \[[\s\S]*?"chocolate"/);
   assert.match(page, /lastChocolateWeek === week - 1 \? current \+ 1 : 1/);
 });
@@ -223,6 +223,14 @@ test("provincial exams and mocks use 160 raw points plus a displayed rate", asyn
   assert.match(page, /pendingAssessment\.maxScore === PROVINCIAL_MAX_SCORE/);
   assert.match(page, /得分率.*provincialScoreRate/);
   assert.match(page, /normalizeProvincialAttemptScoreScale/);
+  assert.match(page, /Math\.min\(correct, PROVINCIAL_QUESTION_COUNT - 2\)/);
+  assert.match(page, /EXAM_SCORE_CEILING_PERCENT/);
+  assert.match(page, /blendRealQuestionScore/);
+  assert.doesNotMatch(page, /fraction \* 8/);
+  assert.doesNotMatch(page, /fraction \* 5/);
+  const { TEXTBOOK_MASTERY_CEILING } = await import("../app/textbook-learning.ts");
+  assert.equal(TEXTBOOK_MASTERY_CEILING, 82);
+  assert.match(page, /weightedModuleProgress\(loadedBookStudy, "module1"\)/);
 });
 
 test("named rivals occupy real provincial and national exam slots", async () => {

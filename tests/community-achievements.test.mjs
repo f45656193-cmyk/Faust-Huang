@@ -5,7 +5,8 @@ import {
   communityAchievementDefinitions,
   communityAchievementUnlockMethods,
 } from "../app/community-achievements.ts";
-import { nextFantasyStoryEvent } from "../app/fantasy-content.ts";
+import { fantasyStoryDeveloperCatalog, nextFantasyStoryEvent } from "../app/fantasy-content.ts";
+import { achievementStoryDeveloperCatalog, nextAchievementStoryEvent } from "../app/achievement-events.ts";
 
 function baseContext() {
   return {
@@ -200,4 +201,47 @@ test("第一次暂缓加入后会收到一次真正可选择的二次邀请", ()
     hasNationalAttempt: false,
   });
   assert.equal(closed, null);
+});
+
+test("幻想乡编辑器直接归档全部 15 个场景，不受测试种子和周数限制", () => {
+  const catalog = fantasyStoryDeveloperCatalog();
+  const ids = ["join", "return-invite", "first-question", "legendary-notes", "retired-veteran",
+    "bad-question", "mock-night", "restaurant", "resource-ethics", "province-eve", "result-night",
+    "world-visit", "retirement-return", "archive", "watch-party"].map((key) => `fantasy-${key}`);
+  assert.deepEqual(catalog.map(({ id }) => id), ids);
+  assert.equal(new Set(catalog.flatMap(({ choices }) => choices.map(({ id }) => id))).size, 46);
+  assert.equal(new Set(catalog.flatMap(({ choices }) => choices.map(({ result }) => result))).size, 46);
+  assert.ok(catalog.every(({ choices }) => choices.every(({ preview }) => preview === "")));
+});
+
+test("幻想乡群聊读真实赛程：临赛、近期名单、外培、模考和刚参加过的国赛各不串线", () => {
+  const ids = fantasyStoryDeveloperCatalog().map(({ id }) => id);
+  const base = { week: 48, seed: "FANTASY-WINDOW", social: 45, peerFavor: 30, san: 65,
+    slackActions: 4, slackedThisWeek: true, slackDependence: 2, storyTags: ["幻想乡:加入"], activeTeamSize: 10 };
+  const scene = (key, patch = {}) => nextFantasyStoryEvent({ ...base, ...patch, resolvedEvents: ids.filter((id) => id !== `fantasy-${key}`) });
+  assert.equal(scene("province-eve", { weeksToProvincial: 3 }), null);
+  assert.equal(scene("province-eve", { week: 97, weeksToProvincial: 1 })?.id, "fantasy-province-eve");
+  assert.equal(scene("result-night", { slackedThisWeek: false, storyTags: [...base.storyTags, "第1次省赛-最终名单确认"] }), null);
+  assert.equal(scene("result-night", { slackedThisWeek: false, provincialResultWeek: 45 }), null);
+  assert.equal(scene("result-night", { slackedThisWeek: false, provincialResultWeek: 47 })?.id, "fantasy-result-night");
+  assert.equal(scene("restaurant"), null);
+  assert.equal(scene("restaurant", { inTraining: true })?.id, "fantasy-restaurant");
+  assert.equal(scene("bad-question", { inTraining: true })?.id, "fantasy-bad-question");
+  assert.equal(scene("mock-night"), null);
+  assert.equal(scene("mock-night", { recentMock: true })?.id, "fantasy-mock-night");
+  assert.equal(scene("world-visit", { nationalTheoryWeek: 24 }), null);
+  assert.equal(scene("world-visit", { nationalTheoryWeek: 48 }), null);
+  assert.equal(scene("world-visit", { nationalTheoryWeek: 46 })?.id, "fantasy-world-visit");
+});
+
+test("成就编辑器收齐十场和三十个结果，游戏仍按实际积累解锁", () => {
+  const catalog = achievementStoryDeveloperCatalog("release-catalog");
+  const keys = ["king-of-kings", "first-rain", "biohazard", "zero-plus-five", "pokemon", "inception", "metamorphosis", "divine-move", "old-artist", "re-zero"];
+  assert.deepEqual(catalog.map(({ id }) => id), keys.map((key) => `achievement-${key}`));
+  assert.equal(catalog.flatMap(({ choices }) => choices).length, 30);
+  assert.ok(catalog.every(({ choices, archive }) => archive.timingNote && choices.every(({ preview }) => preview === "")));
+  const base = { week: 15, seed: "release-catalog", san: 54, mindset: 50, experiment: 0, modules: [24, 0, 0, 0],
+    resolvedEvents: [], storyTags: [], inventory: {}, actionCounts: {} };
+  assert.equal(nextAchievementStoryEvent(base), null);
+  assert.equal(nextAchievementStoryEvent({ ...base, inventory: { "plant-seeds": 1 } }).id, "achievement-first-rain");
 });

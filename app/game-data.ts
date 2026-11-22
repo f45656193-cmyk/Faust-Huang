@@ -72,6 +72,7 @@ export type Rival = {
 
 export type GameChoice = {
   id: string;
+  textAlias?: string;
   title: string;
   preview: string;
   result: string;
@@ -82,11 +83,18 @@ import type { CausalEventRule } from "./narrative-causality";
 
 export type GameEvent = {
   id: string;
+  choicePresentation?: "triple-confirmation";
+  /** A random weekly scene that should yield if condition drops before it opens. */
+  lowSanOptional?: true;
+  /** Stable editor key for a scene with a per-occurrence gameplay id. */
+  textAlias?: string;
   phase: "opening" | "weekly" | "training" | "exam" | "ending";
   title: string;
   label: string;
   body: string[];
   quote?: string;
+  /** Live values substituted only when rendering; the editor keeps the placeholders. */
+  textVariables?: Record<string, string>;
   /** 视觉小说式事件：选择前不显示数值后果，结算后再揭示结果。 */
   concealConsequences?: boolean;
   /** 用于人物线与长剧情的版式标记。 */
@@ -125,6 +133,7 @@ export type GameEvent = {
     maxSan?: number;
     minRegularNeglectWeeks?: number;
     allowedWeeks?: number[];
+    externalTraining?: "any" | "南辰学社" | "圆阶生科";
     probability?: number;
     requiredActionCounts?: Record<string, number>;
     maximumActionCounts?: Record<string, number>;
@@ -159,7 +168,7 @@ export const openingEvent: GameEvent = {
       id: "join",
       title: "立刻参加选拔",
       preview: "竞赛时间 +0.4周 · SAN -3 · 教练印象开始形成",
-      result: "你在报名表上写下名字，笔尖在最后一画停了一下。第一次推开竞赛教室的门时，里面有人争论一道你完全看不懂的代谢题，教练只抬头问了你的姓名，便递来一份已经翻印得发灰的讲义。傍晚离开时，四层的灯还亮着；你第一次意识到，这张表不是兴趣社团的签到，而是一段会挤进生活中心的长期安排。",
+      result: "你在报名表上写下名字，笔尖在最后一画停了一下。第一次推开竞赛教室的门时，里面有人争论一道你完全看不懂的代谢题，教练只抬头问了你的姓名，便递来一份已经翻印得发灰的讲义。傍晚离开时，四层的灯还亮着；教练还在白板上写下周的安排。你站在走廊里拍了一张，才发现周六上午也有一栏。",
       effects: {
         competitionTime: 0.4,
         san: -3,
@@ -220,7 +229,7 @@ export const leaveMilestoneEvents: Record<
         id: "keep-regular-class",
         title: "继续正常上课",
         preview: "常规成绩更稳定 · 竞赛自由时间较少",
-        result: "你没有立刻申请停课，仍按白天课表完成常规课程，再把竞赛学习放进晚自习与周末。两条路线让最初几周格外拥挤，作业和训练都只能保住重点，却也让你暂时不必用一次选择切断另一种可能。你在日历上圈出第一次省赛作为复盘节点：维持不是无限期拖延，而是一段用真实成绩、睡眠和兴趣判断自己能否继续承受的试行期。",
+        result: "你没有立刻申请停课，仍按白天课表完成常规课程，再把竞赛学习放进晚自习与周末。两条路线让最初几周格外拥挤，作业和训练都只能保住重点，却也让你暂时不必用一次选择切断另一种可能。你在日历上圈了第一次省赛，旁边写下三件到时候要重新看的事。写到睡眠那栏时，晚自习的下课铃正好响了。",
         effects: { mindset: 1, tags: ["拒绝临时停课"] },
       },
     ],
@@ -246,7 +255,7 @@ export const leaveMilestoneEvents: Record<
         id: "delay-formal-leave",
         title: "再维持两个月",
         preview: "继续正常上课 · 十一月仍会统一停课",
-        result: "你决定再维持两个月常规课堂，把竞赛停课申请推迟到下一次阶段测试之后。早读、体育课和同桌的闲聊因此仍留在生活里，晚上的训练却被压得更紧。你在日历上写下明确截止日，也把需要观察的成绩与疲惫程度列在旁边。保留普通高中生活不是假装选择不存在，而是用最后一段并行时间确认自己真正愿意放弃什么。",
+        result: "你决定再维持两个月常规课堂，把竞赛停课申请推迟到下一次阶段测试之后。早读、体育课和同桌的闲聊因此仍留在生活里，晚上的训练却被压得更紧。你在日历上写下明确截止日，也把需要观察的成绩与疲惫程度列在旁边。同桌放学前问下周体育课你还来不来，你看一眼没交的停课单，答应照旧一起去。",
         effects: { academics: 1, tags: ["推迟正式停课"] },
       },
     ],
@@ -288,7 +297,7 @@ export const trainingMilestoneEvents: Record<"nationalDay" | "winter", GameEvent
         id: "national-day-nanchen",
         title: "跟随教练去南辰学社",
         preview: "一周集中外培 · 教练好感 +2 · 家庭承担费用",
-          result: "教练在报名表上勾好住宿和课程，又把交通、食宿和请假手续逐项核了一遍。几分钟后，课程群发来一张从早上七点排到晚上十点的作息表，连晚间测验后的订正时间都标得清清楚楚。你盯着那张几乎没有空白的表格，第一次具体意识到，所谓封闭培训不只是换个地方听课，而是把整段生活交给一套更紧、更快的节奏。",
+          result: "教练在报名表上勾好住宿和课程，又把交通、食宿和请假手续逐项核了一遍。几分钟后，课程群发来一张从早上七点排到晚上十点的作息表，连晚间测验后的订正时间都标得清清楚楚。你从第一行看到末尾，想找一个打电话回家的时间。教练把出发那天的集合地点又报了一遍，你只好先记到课表背面。",
         effects: {
           coachFavor: 2,
           familySupport: -0.5,
@@ -299,7 +308,7 @@ export const trainingMilestoneEvents: Record<"nationalDay" | "winter", GameEvent
         id: "national-day-yuanjie",
         title: "改报圆阶生科",
         preview: "论文题与创新题更多 · 教练好感 -1",
-          result: "教练提醒你不要只顾着追新题，基础概念一旦松动，再漂亮的技巧也很难落地。你听完仍提交了申请，课程群很快发来三篇英文预读论文，标题里挤满陌生术语。夜里翻到第二篇时，你才明白这次选择并不是简单换一家机构，而是主动把自己放进一套强调阅读、论证和前沿材料的训练方式里。兴奋仍在，只是其中多了一点必须兑现的压力。",
+          result: "教练提醒你不要只顾着追新题，基础概念一旦松动，再漂亮的技巧也很难落地。你听完仍提交了申请，课程群很快发来三篇英文预读论文，标题里挤满陌生术语。夜里翻到第二篇，英文摘要好不容易读过一遍，图里还有两栏叫不出名字。你把那页折起来，准备带去第一堂课问。",
         effects: {
           reasoning: 1,
           coachFavor: -1,
@@ -352,7 +361,7 @@ export const trainingMilestoneEvents: Record<"nationalDay" | "winter", GameEvent
         id: "winter-school",
         title: "不去机构，参加学校寒假集训",
         preview: "跟随校内进度 · 花费更少 · 心态 +1",
-        result: "你没有去机构封闭班，而是参加学校寒假集训，继续在熟悉的教室、老师和资料体系里学习。课程密度没有外培宣传得那么高，晚上也能按时回家；可空白时段没有现成作息替你推进，哪些章节先补、何时模考都需要自己决定。熟悉环境减少了适应成本，也暴露了自主安排能力：自由不会自动转化为有效学习，必须由每天真实完成的计划填满。",
+        result: "你没有去机构封闭班，而是参加学校寒假集训，继续在熟悉的教室、老师和资料体系里学习。课程密度没有外培宣传得那么高，晚上也能按时回家；可空白时段没有现成作息替你推进，哪些章节先补、何时模考都需要自己决定。第一天放学回家，你在习惯写外培作息的那格里只写了两个页码，准备看看晚饭后能做到哪儿。",
         effects: { mindset: 1, tags: ["拒绝寒假外培"] },
       },
     ],
@@ -549,7 +558,7 @@ export const weeklyActions: WeeklyAction[] = [
     title: "完整休息半天",
     description: "散步、睡觉或做点无关竞赛的事，停止自我审判。",
     cost: 1,
-    effects: { san: 3, mindset: 2 },
+    effects: { san: 4.2, mindset: 0.2 },
   },
   {
     id: "slack-off",
@@ -930,7 +939,7 @@ export const weeklySocialEvents: GameEvent[] = [
         id: "mute-group",
         title: "加入，但先设置免打扰",
         preview: "保留情报入口，也保护注意力",
-        result: "你加入资料群后先阅读公告，把真正需要的文件保存到分类目录，随即关闭消息预览并设定每天只检查两次。群里仍不断出现新卷、传闻和临时讨论，你偶尔会担心错过重要内容，却没有再被每个红点拖走整晚。入口被保留下来，信息也能按需要进入计划；你第一次意识到，接入网络不等于必须把所有人的紧迫感实时搬进自己的桌面。",
+        result: "你加入资料群后先阅读公告，把真正需要的文件保存到分类目录，随即关闭消息预览并设定每天只检查两次。群里仍不断出现新卷、传闻和临时讨论，你偶尔会担心错过重要内容，却没有再被每个红点拖走整晚。晚上第二次点开时，群里还有十几条新消息。你找到白天等的那份资料，存完就退了出来。",
         effects: { san: 2, tags: ["进入省内选手群"] },
       },
     ],
@@ -971,7 +980,7 @@ export const weeklySocialEvents: GameEvent[] = [
     phase: "training",
     label: "培训事件 · 一页PPT塞进了半本书",
     title: "投影上的字已经小到后排完全看不清。",
-    body: ["投影里的图片彼此覆盖，几条不同颜色的箭头穿过六段小字，坐在后排的人连图例都只能靠猜。老师却用激光笔在整页来回画圈，说这里没有一句可以略过。前排仍在努力拍照，后排已经有人把同学肩膀当作临时三脚架。你可以继续追赶这张信息墙，也可以冒着打断课堂的尴尬要求老师停一下；真正的问题不是肯不肯吃苦，而是这种呈现方式还剩多少有效学习。"],
+    body: ["投影里的图片彼此覆盖，几条不同颜色的箭头穿过六段小字，坐在后排的人连图例都只能靠猜。老师却用激光笔在整页来回画圈，说这里没有一句可以略过。前排仍在努力拍照，后排已经有人把同学肩膀当作临时三脚架。有人在群里问能不能把图放大，老师没低头看屏幕，手已经搭在翻页键上。"],
     inspiration: "公开资料梗改写",
     trigger: {
       earliestWeek: 9,
@@ -1064,9 +1073,9 @@ export const weeklySocialEvents: GameEvent[] = [
       "教练规定十点半统一收手机，查寝时也亲眼确认过桌面；室友却从枕头下摸出备用机，屏幕上正跳着外培群对当天争议题的新解释。几条消息似乎已经接近关键，明早又可能被更多聊天淹没。室友把亮度调到最低，问你要不要一起看，走廊里同时传来老师巡查的脚步声。此刻争的并不只是十分钟信息差，还包括睡眠、纪律和你愿不愿意与室友共同承担被发现的后果。",
     ],
     trigger: {
-      earliestWeek: 13,
-      latestWeek: 30,
-      allowedWeeks: [13, 29, 30],
+      earliestWeek: 11,
+      latestWeek: 40,
+      externalTraining: "any",
       requiredTags: ["参加外培"],
       probability: 0.8,
     },
@@ -1096,9 +1105,9 @@ export const weeklySocialEvents: GameEvent[] = [
       "题干漏掉了一个决定结论的关键条件，解析却沿着单一路径推导，仿佛缺口从未存在。走廊里有人要求机构直接删题，有人拿着名单统计不同答案，还有人把怒气延伸到整套试卷。你也因失分恼火，却看见几种合理解释正被情绪挤成阵营。若想让争议真正被处理，就得把“题很烂”的共识变成可核对的条件、反例和评分影响；若只想发泄，这一晚也足够让所有人暂时站在同一边。",
     ],
     trigger: {
-      earliestWeek: 13,
-      latestWeek: 30,
-      allowedWeeks: [13, 29, 30],
+      earliestWeek: 11,
+      latestWeek: 40,
+      externalTraining: "any",
       requiredTags: ["参加外培"],
       probability: 0.75,
     },
@@ -1128,9 +1137,9 @@ export const weeklySocialEvents: GameEvent[] = [
       "机构课程要上到晚上十点，洗漱和订正后真正入睡往往更晚；教练却希望全队六点半起床，再刷一套小题保持手感。自律最强的队友认为两周咬牙就能过去，另一些人则提醒上午已有学生在课堂上点头。教练没有立刻拍板，而是让你们先拿出统一意见。讨论表面在争一小时训练，实际上是在决定疲劳该由谁承担、个人差异能否被允许，以及团队纪律是否只能用完全相同来证明。",
     ],
     trigger: {
-      earliestWeek: 13,
-      latestWeek: 30,
-      allowedWeeks: [13, 29, 30],
+      earliestWeek: 11,
+      latestWeek: 40,
+      externalTraining: "any",
       requiredTags: ["参加外培"],
       minCoachFavor: 5,
       probability: 0.7,
@@ -1161,9 +1170,9 @@ export const weeklySocialEvents: GameEvent[] = [
       "大屏幕把不同省份、不同年级的选手压进同一张表，姓名后只剩总分和名次，没有标出各自学了多久、课程体系或参赛目标。它当然不等于省赛结果，题型和竞争范围都不同，却仍让教室在几秒内安静下来。有人立刻拍照，有人故作轻松地找自己，也有人低头收拾卷子。接下来一整天，提问、吃饭和走路速度都像被那张表轻轻推了一下，你需要决定怎样使用这份不完整却极具煽动性的比较。",
     ],
     trigger: {
-      earliestWeek: 13,
-      latestWeek: 30,
-      allowedWeeks: [13, 29, 30],
+      earliestWeek: 11,
+      latestWeek: 40,
+      externalTraining: "any",
       requiredTags: ["参加外培"],
       probability: 0.85,
     },
@@ -1190,14 +1199,12 @@ export const weeklySocialEvents: GameEvent[] = [
     label: "外培事件 · 教授拖堂",
     title: "老教授从一个代谢通路讲到自己的博士论文，已经拖堂四十分钟。",
     body: [
-      "老教授从一个代谢通路讲到自己当年的博士论文，语气越来越兴奋，黑板也被新出现的旁支填满。内容确实有趣，甚至让几名原本疲惫的学生重新抬头，却已经远远超出考试需要。晚饭时间过去，晚测被迫顺延，教练在门外反复看表又不好直接打断。你既舍不得一个难得的深讲，也能感觉整套集训安排正在被拖堂挤压；知识的价值并不会自动替大家支付饥饿和后续疲劳。",
+      "老教授从一个代谢通路讲到自己当年的博士论文，语气越来越兴奋，黑板也被新出现的旁支填满。内容确实有趣，甚至让几名原本疲惫的学生重新抬头，却已经远远超出考试需要。晚饭时间过去，晚测被迫顺延，教练在门外反复看表又不好直接打断。第一桌有人在记教授说的论文题目，后排有人把凉掉的饭团从书包里摸出来，外面的晚测卷还没拆封。",
     ],
     trigger: {
-      earliestWeek: 13,
-      latestWeek: 30,
-      allowedWeeks: [13, 29, 30],
-      requiredTags: ["外培-南辰"],
-      blockedTags: ["寒假外培-圆阶"],
+      earliestWeek: 11,
+      latestWeek: 40,
+      externalTraining: "南辰学社",
       probability: 0.65,
     },
     choices: [
@@ -1226,11 +1233,9 @@ export const weeklySocialEvents: GameEvent[] = [
       "题干引用的前沿模型连标题都充满陌生缩写，图例也没有给出足够解释。老师认为这正是训练选手从材料中提取信息，不需要事先掌握背景；后排却有人怀疑命题者只是想展示自己最近读过什么。你在两种判断之间来回：陌生不等于不合理，前沿也不能替代完整条件。真正值得检验的是，题目能否让一个没有接触原论文的人仅凭所给材料作答，而不是谁更能忍受被术语吓住。",
     ],
     trigger: {
-      earliestWeek: 13,
-      latestWeek: 30,
-      allowedWeeks: [13, 29, 30],
-      requiredTags: ["外培-圆阶"],
-      blockedTags: ["寒假外培-南辰"],
+      earliestWeek: 11,
+      latestWeek: 40,
+      externalTraining: "圆阶生科",
       probability: 0.7,
     },
     choices: [
@@ -1435,7 +1440,7 @@ export const weeklySocialEvents: GameEvent[] = [
         id: "altitude-trace-source",
         title: "查找原始资料，在笔记中订正",
         preview: "思辨 +1.5 · 第三模块 +1 · SAN -1",
-        result: "你顺着教材脚注找到原始资料，又核对了版本与图表说明，才发现原文采用的是完全不同的单位，换算时还省略了一个限定条件。原先看似离谱的数字因此有了合理范围，教材里的句子却仍需要订正。你没有只在答案旁打叉，而是在页边写清来源、换算过程和误差可能从何处产生，最后补上一句：教材是重要参考，却不是不可质疑的判决书。以后再遇到权威与证据冲突时，你至少知道该怎样查，而不只是凭感觉选边。",
+        result: "你顺着教材脚注找到原始资料，又核对了版本与图表说明，才发现原文采用的是完全不同的单位，换算时还省略了一个限定条件。原先看似离谱的数字因此有了合理范围，教材里的句子却仍需要订正。你在页边写清来源和换算过程，最后给缺的条件留了一整行。隔壁同学问这题最终该选什么，你把原图翻给他看，让他先认一下纵轴的单位。",
         effects: { reasoning: 1.5, module3: 1, san: -1, tags: ["教材考据"] },
       },
       {
@@ -1458,9 +1463,9 @@ export const weeklySocialEvents: GameEvent[] = [
     ],
     inspiration: "公开资料梗改写",
     trigger: {
-      earliestWeek: 13,
-      latestWeek: 30,
-      allowedWeeks: [13, 29, 30],
+      earliestWeek: 11,
+      latestWeek: 40,
+      externalTraining: "any",
       probability: 0.48,
     },
     choices: [
@@ -1646,11 +1651,10 @@ export const weeklySocialEvents: GameEvent[] = [
   {
     id: "national-list-midnight-revision",
     phase: "exam",
-    label: "国赛突发事件 · 深夜更正名单",
-    title: "凌晨一点，领队群突然出现了一份“重新核验后的实验资格名单”。",
+    label: "国赛突发事件 · 实验分组更正",
+    title: "夜里发来了第二版实验分组表",
     body: [
-      "第一版名单已经盖章公布，许多落选者刚刚关掉手机。新通知却说阅卷数据需要复核，部分名次发生变化。",
-      "有人从落选变成入选，也有人一觉醒来失去资格。走廊里的教练不断打电话确认消息真假，第二天实验时间被整体推迟。",
+      "领队群发了第二张表，同一个考号在两张纸上排到了不同的房间。有人拿着手机去走廊找教练，门口已经站了好几个人，都在低头比对截图。领队回消息说实验资格照旧，正在核对换了教室的几个组，让大家先别照第一张图往门口走。",
     ],
     inspiration: "公开资料梗改写",
     trigger: {
@@ -1662,16 +1666,16 @@ export const weeklySocialEvents: GameEvent[] = [
     choices: [
       {
         id: "midnight-verify-rest",
-        title: "只听领队确认，关闭群聊继续休息",
+        title: "等领队核对，先回房间休息",
         preview: "心态 +1 · SAN +1",
-        result: "你只听领队确认官方仍在核验，记录下一次明确更新时间，随后关闭群聊继续休息。夜里仍有人转发截图、预测补录和猜测学校名额，你无法控制名单什么时候最终确定，也不可能逐条证伪；但至少没有让每一种未经证实的说法占满整个夜晚。第二天醒来时正式通知仍未发布，你却保留了处理真实结果所需要的精神，而不是提前被几十个版本消耗。",
+        result: "你设好原定出门的闹钟，请室友收到新消息就告诉你，先回屋收拾明天的东西。刚关灯，隔壁还有人敲门问自己该看哪张表，你让他直接去找领队。后来手机亮了一次，你翻到消息，把改动的门牌号添到便签上，原先那行集合时间没动。",
         effects: { mindset: 1, san: 1 },
       },
       {
         id: "midnight-support-friends",
-        title: "陪状态崩溃的外省朋友等正式通知",
+        title: "陪走廊里还没弄清组号的人等确认",
         preview: "社交 +2 · 同学好感 +2 · SAN -3",
-        result: "你没有回房间刷新消息，而是陪那位状态崩溃的外省朋友留在大厅，一遍遍确认学校、机构和带队老师的通知是否一致。自动售货机的灯亮到后半夜，几个人轮流递水、借充电线，也有人说着说着突然沉默。最终名单在更晚的时候确认，对方的名字仍在其中，你们却都没有力气欢呼。第二天你几乎没睡，课程也听得发飘，但那一夜让你记住：竞赛关系并不只发生在排名相近的人之间，有时它从陪另一个人等一句确定消息开始。",
+        result: "你在走廊陪两个人重新抄了一遍各自的组号。有人手机快没电，你把线借给他，三个人轮着去问领队有没有收到新的图。后来确认换的是另外两个组，你帮着把消息转到群里。回房时室友已经睡着，你没开灯，折腾了好一阵才把充电线插回床边。",
         effects: { social: 2, peerFavor: 2, san: -3, tags: ["国赛名单风波"] },
       },
     ],
@@ -1691,7 +1695,7 @@ export const weeklySocialEvents: GameEvent[] = [
         id: "coach-family-accept-review",
         title: "把整道题讲完，接受一次家庭复盘",
         preview: "思辨 +2 · 家庭支持 +1 · SAN -2",
-        result: "你从题干开始把整道题讲给家人听，试着说明每一步为什么成立。讲到中段，对方很快指出你略过的条件，又追问这种错误是否在最近几次考试里反复出现。原本十分钟的交流逐渐变成一场家庭复盘，等你们把学习安排也谈完，桌上的晚饭已经凉了。你确实获得了可执行的方向，却也更清楚家庭期待不会停在教室门口：支持、监督和评价常常绑在一起，而你需要学习的不只是把题做对，也包括怎样让关心不无限侵入自己的节奏。",
+        result: "你从题干开始把整道题讲给家人听，试着说明每一步为什么成立。讲到中段，对方很快指出你略过的条件，又追问这种错误是否在最近几次考试里反复出现。原本十分钟的交流逐渐变成一场家庭复盘，等你们把学习安排也谈完，桌上的晚饭已经凉了。你把漏掉的条件圈出来，准备周末再找一道类似的。母亲还想翻下一套卷，你从她手里接过来先放到椅边，问能不能把饭热一下。",
         effects: { reasoning: 2, familySupport: 1, san: -2, tags: ["家庭复盘常态化"] },
       },
       {
@@ -1808,7 +1812,7 @@ export const weeklySocialEvents: GameEvent[] = [
     phase: "weekly",
     label: "出身事件 · 强者环绕",
     title: "你刚为一次进步高兴，隔壁桌已经开始做下一阶段的卷子。",
-    body: ["你刚把比上次提高的分数写进复盘表，隔壁桌已经翻开下一阶段的卷子，讨论起你尚未接触的专题。在名校队伍里，参照系总能迅速移动并抹平满足感：资源带来的增长真实存在，持续比较造成的疲惫也同样真实。领先者可以成为路线提示，也很容易变成永远追不完的清单。你需要判断这次进步是否值得停下来确认，以及他人的下一步究竟该提供信息，还是接管你的节奏。"],
+    body: ["你刚把比上次提高的分数写进复盘表，隔壁桌已经翻开下一阶段的卷子，讨论起你尚未接触的专题。有人朝你递来一份新的专题卷，问今晚要不要一起计时。你本来已经想好要把这次的错题订完，笔还停在那行涨了分的记录上。"],
     inspiration: "原创",
     trigger: { earliestWeek: 18, latestWeek: 78, requiredTags: ["origin:elite-school", "接受名校队内竞争"], minimumWeeksAfterTags: { "接受名校队内竞争": 4 }, maximumWeeksAfterTags: { "接受名校队内竞争": 40 }, probability: 0.36 },
     choices: [
@@ -1908,7 +1912,7 @@ export const weeklySocialEvents: GameEvent[] = [
     phase: "weekly",
     label: "出身事件 · 支持不是空白支票",
     title: "家长同意下一次外培，但要求你先给出最近三次测试的趋势。",
-    body: ["报名通知刚发来，家长没有像过去那样直接转账，而是要求你先整理最近三次测试的趋势、上一次外培的复盘和本次预算。家里付得起并不等于永远愿意付，资源越多，他们越希望看见选择、反馈与结果形成闭环。你觉得信任似乎被附上了条件，对方却认为持续投入本就需要解释。接下来要谈的不只是金额，而是怎样证明培训并非焦虑驱动的重复消费，又不让每次学习选择都变成家庭审计。"],
+    body: ["报名通知刚发来，家长没有像过去那样直接转账，而是要求你先整理最近三次测试的趋势、上一次外培的复盘和本次预算。父亲把上一笔培训费的回执也翻了出来，问这一期有哪些课没听过。你盯着两份都有的课程名，把手指挪到下面那一行，老师讲过的内容还得一项一项对。"],
     inspiration: "原创",
     trigger: { earliestWeek: 20, latestWeek: 78, requiredTags: ["origin:wealthy-family"], probability: 0.38 },
     choices: [
@@ -2058,7 +2062,7 @@ export const weeklySocialEvents: GameEvent[] = [
     phase: "weekly",
     label: "道具链 · 幸运笔 2/2",
     title: "考前整理文具时，幸运笔不见了。",
-    body: ["你把文具袋倒在桌面上，那支被全队叫作幸运笔的签字笔却没有出现。它可能落在教室，也可能夹进某套卷子，距离入场只剩有限时间。真正让你心跳加快的不是价格，而是过去几次模考前，你已经把熟悉的重量与“状态会稳定”绑在一起。继续寻找或许能找回仪式感，也会打乱睡眠和准备流程；拿起普通备用笔，则要验证训练是否真能在吉祥物缺席时独立工作。"],
+    body: ["你把文具袋倒在桌面上，那支被全队叫作幸运笔的签字笔却没有出现。它可能落在教室，也可能夹进某套卷子，距离入场只剩有限时间。前几次模考你都用它写名字，笔杆的磨痕正好贴着指节。现在备用笔放在手里，转一圈总觉得哪儿不对。继续寻找或许能找回仪式感，也会打乱睡眠和准备流程；拿起普通备用笔，则要验证训练是否真能在吉祥物缺席时独立工作。"],
     inspiration: "原创",
     trigger: { earliestWeek: 28, latestWeek: 104, requiredTags: ["lucky:believed"], minimumWeeksAfterTags: { "lucky:believed": 6 }, maximumWeeksAfterTags: { "lucky:believed": 36 }, probability: 0.55 },
     choices: [
@@ -2098,7 +2102,7 @@ export const weeklySocialEvents: GameEvent[] = [
         id: "card-play-late",
         title: "再来一局，反正明早只是模考",
         preview: "同学好感 +2 · SAN +3 · 心态 -1",
-        result: "你说服大家再开一局，房间里很快又响起争牌和笑声。有人在最后一轮翻盘，你们为了复盘那步操作一直聊到熄灯后，关系确实比白天训练时自然许多。第二天模考发卷，第一道本来熟悉的材料题却读了三遍才看懂，昨夜的默契没有替你恢复睡眠。快乐是真实的，注意力透支也同样真实，两者没有互相抵消。",
+        result: "你说服大家再开一局，房间里很快又响起争牌和笑声。有人在最后一轮翻盘，你们为了复盘那步操作一直聊到熄灯后，关系确实比白天训练时自然许多。第二天模考发卷，第一道本来熟悉的材料题却读了三遍才看懂，昨夜的默契没有替你恢复睡眠。监考从你桌边走过去，你把那行没读明白的句子用指尖压住，准备再看一遍。",
         effects: { peerFavor: 2, san: 3, mindset: -1 },
       },
     ],
@@ -2215,7 +2219,7 @@ export const weeklySocialEvents: GameEvent[] = [
     phase: "weekly",
     label: "道具事件 · 没写名字的礼袋",
     title: "牛皮纸礼袋在抽屉里放了一周，你仍然没有写下收件人。",
-    body: ["礼袋已经装好，纸绳却仍保持着刚买来的整齐形状。你几次想写名字，又在落笔前停下：送礼可以是对长期帮助的感谢，也可能被理解为亲密试探、事后补偿或一笔需要回报的人情。真正困难的不是把东西递出去，而是先承认自己希望对方怎样理解，并接受对方未必给出相同答案。继续空着也不是毫无选择，它只是把这句尚未说清的话再保存一段时间。"],
+    body: ["礼袋已经装好，纸绳却仍保持着刚买来的整齐形状。你几次想写名字，又在落笔前停下：送礼可以是对长期帮助的感谢，也可能被理解为亲密试探、事后补偿或一笔需要回报的人情。卡片比礼袋宽了一点，你得折起来才能塞进去。折到一半，你又把那一面摊开，想起来这回连署名都还空着。"],
     inspiration: "原创",
     trigger: { earliestWeek: 14, latestWeek: 92, requiredTags: ["shop:gift-bag"], probability: 0.42 },
     choices: [
@@ -2230,7 +2234,7 @@ export const weeklySocialEvents: GameEvent[] = [
         id: "gift-say-more",
         title: "在卡片上写下比感谢更多一点的话",
         preview: "可能拉近关系，也可能制造短暂尴尬",
-        result: "你没有只在卡片上写一句谢谢，而是具体提到对方替你补过的通知、默默留下的座位和一次没有追问的陪伴。那段话没有给关系下定义，也没有要求收礼的人作出同等回应，却让TA知道，那些没有被旁人看见的帮助并未被当成理所当然。礼袋终于承载了你能确认的心意：不是借物品替你告白，而是把长期记得的细节认真交还。",
+        result: "你没有只在卡片上写一句谢谢，而是具体提到对方替你补过的通知、默默留下的座位和一次没有追问的陪伴。那段话没有给关系下定义，也没有要求收礼的人作出同等回应，却让TA知道，那些没有被旁人看见的帮助并未被当成理所当然。你把卡片塞在纸袋外侧，露出一角。TA接过去时先摸到卡片，问自己能不能现在就打开。",
         effects: { peerFavor: 1, san: -0.4, mindset: 0.4, tags: ["道具:礼物与未命名心意"] },
       },
       {

@@ -96,12 +96,22 @@ for (let index = 0; index < 500; index += 1) {
   for (let step = 0; step < 90 && state.stage !== "ending"; step += 1) {
     stageVisits[state.stage] = (stageVisits[state.stage] ?? 0) + 1;
     const scene = getPostScene(state, input);
-    if (!scene.title || !scene.lead || !scene.detail || scene.choices.length === 0) {
+    if (!scene.title.trim() || !scene.lead.trim() || scene.choices.length === 0) {
       failures.push({ index, stage: state.stage, reason: "empty-scene" });
       break;
     }
+    if (scene.choices.some(({ id, title }) => !id.trim() || !title.trim()) ||
+        new Set(scene.choices.map(({ id }) => id)).size !== scene.choices.length) {
+      failures.push({ index, stage: state.stage, reason: "invalid-choices" });
+      break;
+    }
     const choice = scene.choices[(index * 11 + step * 5) % scene.choices.length];
-    state = advancePostCareer(state, choice.id, input);
+    const next = advancePostCareer(state, choice.id, input);
+    if (next === state) {
+      failures.push({ index, stage: state.stage, reason: "choice-did-not-progress", choiceId: choice.id });
+      break;
+    }
+    state = next;
     const bounded = [state.san, state.mindset, state.social, state.familySupport]
       .every((value) => value >= 0 && value <= 100);
     if (!bounded) {
@@ -110,8 +120,9 @@ for (let index = 0; index < 500; index += 1) {
     }
   }
   if (state.stage !== "ending") failures.push({ index, stage: state.stage, reason: "no-ending" });
+  else if (!state.ending?.subtitle) failures.push({ index, stage: state.stage, reason: "missing-ending" });
   else {
-    const ending = state.ending?.subtitle ?? "missing-ending";
+    const ending = state.ending.subtitle;
     endings[ending] = (endings[ending] ?? 0) + 1;
   }
 }

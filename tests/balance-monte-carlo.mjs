@@ -1,9 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { examCondition } from "../app/mental-state.ts";
 import {
   nationalMedalForRank,
   nationalParticipantCount,
 } from "../app/national-rules.ts";
+import {
+  EXAM_SCORE_CEILING_PERCENT,
+  calibrateNationalRawScore,
+  clampExamScore,
+  examAbilityFromMastery,
+  experimentAbilityFromMastery,
+  scoreCompetitionAssessment,
+} from "../app/exam-scoring.ts";
 
 const clamp = (value, min = 0, max = 100) =>
   Math.max(min, Math.min(max, value));
@@ -51,7 +60,7 @@ function provincial(seed, player, participants = 1300, teamPlaces = 17) {
         ? 0.15 + reasoning * 0.0045 + ability * 0.0022
         : 0.18 + ability * 0.0052 + reasoning * 0.001;
       const condition =
-        (0.86 + san * 0.0016) *
+        (0.964 * examCondition(san, mindset) / examCondition(65, mindset)) *
         (0.94 + mindset * 0.0008) *
         Math.max(0.52, 1 - neglect * 0.05);
       const completion = clamp(0.7 + speed / (requiredSpeed * 3.25), 0.7, 1);
@@ -70,10 +79,10 @@ function provincial(seed, player, participants = 1300, teamPlaces = 17) {
         correct += 1;
       }
     }
-    return correct * 2;
+    return clampExamScore(correct * 2, 160);
   };
   const playerScore = score(
-    player.modules,
+    player.modules.map(examAbilityFromMastery),
     player.reasoning,
     player.speed,
     player.san,
@@ -144,9 +153,9 @@ function national(seed, player) {
   const participants = nationalParticipantCount(
     hashSeed(`${seed}-national-size-${week}`),
   );
-  const knowledge = average(player.modules);
+  const knowledge = average(player.modules.map(examAbilityFromMastery));
   const condition =
-    (0.87 + player.san * 0.0015) *
+    (0.9675 * examCondition(player.san, player.mindset) / examCondition(65, player.mindset)) *
     (0.95 + player.mindset * 0.0007) *
     Math.max(0.55, 1 - (player.neglect ?? 0) * 0.05);
   const form =
@@ -160,13 +169,19 @@ function national(seed, player) {
     (23 + player.reasoning * 0.5 + knowledge * 0.18) * condition * pacing +
       form +
       (seededUnit(`${seed}-national-lit-${week}`) - 0.5) * 10,
+    0,
+    EXAM_SCORE_CEILING_PERCENT,
   );
   const foundation = clamp(
     (12 + knowledge * 0.65 + player.reasoning * 0.06) * condition +
       form * 0.65 +
       (seededUnit(`${seed}-national-foundation-${week}`) - 0.5) * 9,
+    0,
+    EXAM_SCORE_CEILING_PERCENT,
   );
-  const raw = round1(literature * 0.9 + foundation * 0.1);
+  const raw = calibrateNationalRawScore(
+    literature * 0.9 + foundation * 0.1,
+  );
   const rivals = Array.from({ length: participants - 1 }, (_, index) => {
     const powerhouse =
       seededUnit(`${seed}-national-powerhouse-${week}-${index}`) < 0.22
@@ -209,15 +224,19 @@ function national(seed, player) {
       latent,
       knowledge: rivalKnowledge,
       experiment,
-      theory: round1(
-        ((23 + reasoning * 0.5 + rivalKnowledge * 0.18) *
-          clamp(0.73 + speed * 0.0037 - (questionLoad - 88) * 0.0025, 0.7, 1.02) +
-          rivalForm) * 0.9 +
-          (12 +
-            rivalKnowledge * 0.65 +
-            reasoning * 0.06 +
-            rivalForm * 0.65) *
-            0.1,
+      theory: calibrateNationalRawScore(
+        clamp(
+          (23 + reasoning * 0.5 + rivalKnowledge * 0.18) *
+            clamp(0.73 + speed * 0.0037 - (questionLoad - 88) * 0.0025, 0.7, 1.02) +
+            rivalForm,
+          0,
+          EXAM_SCORE_CEILING_PERCENT,
+        ) * 0.9 +
+          clamp(
+            12 + rivalKnowledge * 0.65 + reasoning * 0.06 + rivalForm * 0.65,
+            0,
+            EXAM_SCORE_CEILING_PERCENT,
+          ) * 0.1,
       ),
     };
   });
@@ -234,23 +253,26 @@ function national(seed, player) {
     };
   }
 
-  const practical = average(player.experimentModules);
+  const convertedExperimentModules = player.experimentModules.map(experimentAbilityFromMastery);
+  const practical = average(convertedExperimentModules);
   const experimentRaw = average(
-    player.experimentModules.map((moduleExperiment, index) =>
-      clamp(
+    convertedExperimentModules.map((moduleExperiment, index) =>
+      calibrateNationalRawScore(clamp(
         8 +
-          (moduleExperiment * 0.78 + practical * 0.22) * 0.52 +
-          player.modules[index] * 0.22 +
+          ((moduleExperiment * 0.78 + practical * 0.22) * 0.52 +
+          examAbilityFromMastery(player.modules[index]) * 0.22) * examCondition(player.san, player.mindset) / examCondition(72, player.mindset) +
           player.mindset * 0.04 +
           (seededUnit(`${seed}-national-exp-${week}-${index}`) - 0.5) * 22,
-      ),
+        0,
+        EXAM_SCORE_CEILING_PERCENT,
+      )),
     ),
   );
   const qualifiedRivals = [...rivals]
     .sort((a, b) => b.theory - a.theory)
     .slice(0, 239);
   const rivalExperiment = qualifiedRivals.map((rival) =>
-    clamp(
+    calibrateNationalRawScore(clamp(
       8 +
         rival.experiment * 0.52 +
         rival.knowledge * 0.22 +
@@ -260,7 +282,9 @@ function national(seed, player) {
         ) -
           0.5) *
           22,
-    ),
+      0,
+      EXAM_SCORE_CEILING_PERCENT,
+    )),
   );
   const experimentDistribution = meanAndSd([...rivalExperiment, experimentRaw]);
   const theoryT =
@@ -334,6 +358,28 @@ function sample(label, player, count = 120) {
         100,
     ),
   };
+}
+
+function competitionMock(seed, player) {
+  const moduleAverage = average(player.modules);
+  const abilities = [
+    ...player.modules,
+    player.reasoning * 0.45 + moduleAverage * 0.55,
+  ];
+  const scores = abilities.map((ability, index) =>
+    scoreCompetitionAssessment({
+      ability,
+      reasoning: player.reasoning,
+      problemSpeed: player.speed,
+      san: player.san ?? 65,
+      mindset: player.mindset ?? 60,
+      noise: (seededUnit(`${seed}-mock-${index}`) * 2 - 1) * 10,
+    }),
+  );
+  return clampExamScore(
+    Math.round((average(scores) / 100) * 80) * 2,
+    160,
+  );
 }
 
 function rationalShopRoute(player) {
@@ -447,7 +493,7 @@ function progression(strategy, weeks = 104) {
             : state.course < 85
               ? 0.24
               : 0.1;
-      state.course = Math.min(94, state.course + course * factor * mastery);
+      state.course = Math.min(82, state.course + course * factor * mastery);
       state.notes = Math.min(100, state.notes + noteGain * factor);
       state.retention = Math.min(100, state.retention + retentionGain * factor);
       state.last = week;
@@ -471,9 +517,11 @@ test("104-week study routes do not fill every textbook to 100", () => {
   const competition = progression("competition");
   console.log(JSON.stringify({ progression: { regular, balanced, competition } }, null, 2));
   assert.ok(regular.average < 50);
-  assert.ok(balanced.average >= 70);
-  assert.ok(balanced.average <= 85);
-  assert.ok(competition.maximum < 94);
+  assert.ok(balanced.average >= 62);
+  assert.ok(balanced.average <= 70);
+  assert.ok(competition.average >= 75);
+  assert.ok(competition.average <= 80);
+  assert.ok(competition.maximum <= 82);
 });
 
 test("Monte Carlo balance keeps effort, luck, and elite difficulty distinct", () => {
@@ -487,7 +535,7 @@ test("Monte Carlo balance keeps effort, luck, and elite difficulty distinct", ()
     neglect: 8,
   });
   const balanced = sample("balanced", {
-    modules: [80, 78, 82, 79],
+    modules: [72, 70, 74, 73],
     reasoning: 58,
     speed: 61,
     san: 62,
@@ -495,7 +543,7 @@ test("Monte Carlo balance keeps effort, luck, and elite difficulty distinct", ()
     experimentModules: [70, 72, 68, 70],
   });
   const nationalSeed = sample("national-seed", {
-    modules: [85, 83, 87, 84],
+    modules: [76, 75, 78, 77],
     reasoning: 66,
     speed: 70,
     san: 68,
@@ -503,33 +551,58 @@ test("Monte Carlo balance keeps effort, luck, and elite difficulty distinct", ()
     experimentModules: [79, 81, 78, 80],
   });
   const elite = sample("elite", {
-    modules: [88, 86, 90, 87],
+    modules: [79, 78, 80, 79],
     reasoning: 70,
     speed: 78,
     san: 72,
     mindset: 75,
-    experimentModules: [84, 82, 86, 83],
+    experimentModules: [81, 80, 82, 81],
   });
+  const nationalTeam = sample("national-team", {
+    modules: [82, 81, 82, 82],
+    reasoning: 85,
+    speed: 90,
+    san: 80,
+    mindset: 85,
+    experimentModules: [82, 82, 81, 82],
+  }, 80);
 
   console.log(
-    JSON.stringify({ regularOnly, balanced, nationalSeed, elite }, null, 2),
+    JSON.stringify({ regularOnly, balanced, nationalSeed, elite, nationalTeam }, null, 2),
   );
   assert.equal(regularOnly.provinceTeamRate, 0);
   assert.ok(balanced.provinceAverageCutoff >= 96);
   assert.ok(balanced.provinceAverageCutoff <= 107.2);
   assert.ok(balanced.provinceAverageCutoffRate >= 60);
   assert.ok(balanced.provinceAverageCutoffRate <= 67);
-  assert.ok(balanced.nationalAverageRaw >= 57);
-  assert.ok(balanced.nationalAverageRaw <= 65);
+  assert.ok(balanced.nationalAverageRaw >= 52);
+  assert.ok(balanced.nationalAverageRaw <= 58);
+  assert.ok(nationalTeam.nationalAverageRaw >= 75);
+  assert.ok(nationalTeam.nationalAverageRaw <= 80);
   assert.ok(nationalSeed.nationalTop50Rate >= 5);
   assert.ok(nationalSeed.nationalTop50Rate <= 45);
   assert.ok(elite.nationalTop50Rate > balanced.nationalTop50Rate);
   assert.ok(elite.nationalTop50Rate < 80);
 });
 
+test("mock score curves put national-team play around 75 to 80 percent", () => {
+  const nationalTeam = {
+    modules: [82, 81, 82, 82],
+    reasoning: 85,
+    speed: 90,
+  };
+  const scores = Array.from({ length: 1000 }, (_, index) =>
+    competitionMock(`MOCK-NATIONAL-${index}`, nationalTeam),
+  );
+  const rate = average(scores) / 1.6;
+  assert.ok(rate >= 75);
+  assert.ok(rate <= 80);
+  assert.ok(Math.max(...scores) < 160);
+});
+
 test("rational shopping and item use help without replacing study", () => {
   const basePlayer = {
-    modules: [80, 78, 82, 79],
+    modules: [72, 70, 74, 73],
     reasoning: 58,
     speed: 61,
     san: 62,

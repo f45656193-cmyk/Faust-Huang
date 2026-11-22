@@ -12,6 +12,18 @@ export type RealQuestion = {
   source: string;
 };
 
+type RealQuestionResponse = Array<TruthValue | null> | "abandoned" | null;
+export type RealQuestionSession = {
+  assessmentId: string;
+  context: string;
+  questions: RealQuestion[];
+  index: number;
+  responses: RealQuestionResponse[];
+  finished: boolean;
+};
+
+type SavedRealQuestionSession = Omit<RealQuestionSession, "questions"> & { questionIds: string[] };
+
 const answer = (letters: string): [TruthValue, TruthValue, TruthValue, TruthValue] =>
   (["A", "B", "C", "D"].map((letter) => letters.includes(letter) ? "T" : "F") as [TruthValue, TruthValue, TruthValue, TruthValue]);
 
@@ -44,6 +56,41 @@ export function drawRealQuestions(seed: string) {
 export function scoreRealQuestion(question: RealQuestion, response: Array<TruthValue | null>) {
   const matches = question.answers.reduce((total, expected, index) => total + (response[index] === expected ? 1 : 0), 0);
   return { matches, fraction: matches === 4 ? 1 : matches === 3 ? 0.5 : matches === 2 ? 0.1 : 0 };
+}
+
+export function saveRealQuestionSession(session: RealQuestionSession | null): SavedRealQuestionSession | null {
+  if (!session) return null;
+  const { questions, ...state } = session;
+  return { ...state, questionIds: questions.map(({ id }) => id) };
+}
+
+export function readyToSubmitRealQuestions(session: RealQuestionSession) {
+  return !session.finished && session.responses.length === session.questions.length &&
+    session.responses.every((response) => response === "abandoned" || (
+      Array.isArray(response) && response.length === 4 && response.every((value) => value === "T" || value === "F")
+    ));
+}
+
+export function restoreRealQuestionSession(raw: unknown, assessmentId?: string): RealQuestionSession | null {
+  if (!assessmentId || !raw || typeof raw !== "object") return null;
+  const saved = raw as Partial<SavedRealQuestionSession>;
+  if (saved.assessmentId !== assessmentId || typeof saved.context !== "string" ||
+    !Array.isArray(saved.questionIds) || saved.questionIds.length !== 4 || new Set(saved.questionIds).size !== 4 ||
+    !Array.isArray(saved.responses) || saved.responses.length !== 4 ||
+    !Number.isInteger(saved.index) || saved.index! < 0 || saved.index! > 3) return null;
+  const questions = saved.questionIds.map((id) => reviewedQuestionBank.find((item) => item.id === id));
+  if (questions.some((question, index) => question?.module !== `module${index + 1}`)) return null;
+  const responses: RealQuestionResponse[] = saved.responses.map((response) => {
+    if (response === "abandoned") return response;
+    if (!Array.isArray(response) || response.length !== 4) return null;
+    return Array.from(response, (value) => value === "T" || value === "F" ? value : null);
+  });
+  const session: RealQuestionSession = { assessmentId, context: saved.context, questions: questions as RealQuestion[],
+    index: saved.index!, responses, finished: saved.finished === true };
+  if (session.finished) return readyToSubmitRealQuestions({ ...session, finished: false }) ? session : null;
+  const firstPending = responses.findIndex((response) => response !== "abandoned" && !(Array.isArray(response) && response.every(Boolean)));
+  if (firstPending >= 0) session.index = Math.min(session.index, firstPending);
+  return session;
 }
 
 export type MistakeRecord = { questionId: string; recordedAt: string; attempts: number; bestMatches: number };

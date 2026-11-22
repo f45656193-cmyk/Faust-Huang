@@ -15,6 +15,7 @@ const files = [
   "app/family-checkpoint-content.ts",
   "app/causal-life-events.ts",
   "app/post-career.ts",
+  "app/future-epilogues.ts",
 ];
 // 75 字以下通常意味着情节或结果尚未交代完整；75–84 字只作人工复核提示。
 // 不能为了达到偏好长度机械追加套话。
@@ -95,7 +96,7 @@ for (const relative of files) {
     }
     if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
       const helper = node.expression.text;
-      if (["choice", "hidden"].includes(helper) && node.arguments[2]) {
+      if (["choice", "hidden", "hiddenChoice"].includes(helper) && node.arguments[2]) {
         const value = collectStrings(node.arguments[2]).join("");
         if (value) {
           const position = source.getLineAndCharacterOfPosition(node.getStart(source));

@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { breakupRelationship, attemptRelationshipReunion, defaultRelationship, settleRelationshipWeek } from "../app/relationship-content.ts";
-import { defaultSupplementaryBookStudy, supplementaryExamBonus } from "../app/supplementary-books.ts";
-import { drawRealQuestions, reviewedQuestionBank, scoreRealQuestion } from "../app/real-questions.ts";
+import { defaultSupplementaryBookStudy, effectiveSupplementaryMastery, SUPPLEMENTARY_MASTERY_CEILING, supplementaryExamBonus } from "../app/supplementary-books.ts";
+import { drawRealQuestions, readyToSubmitRealQuestions, restoreRealQuestionSession, reviewedQuestionBank, saveRealQuestionSession, scoreRealQuestion } from "../app/real-questions.ts";
+import { latestCareerSave, parseCareerSave } from "../app/save-slots.ts";
 import { developerChangelog } from "../app/developer-changelog.ts";
 
 test("扩充书目不进入基础模块，但能提供受控的局部考试权重", () => {
@@ -11,6 +12,16 @@ test("扩充书目不进入基础模块，但能提供受控的局部考试权�
   study.entomology = { unlocked: true, mastery: 80, retention: 75, lastStudiedWeek: 20 };
   const bonus = supplementaryExamBonus(study, "module2");
   assert.ok(bonus > 0 && bonus < 5);
+});
+
+test("掌握度保留百分制，但正常学习与旧异常数据都不会停在满值", () => {
+  assert.equal(SUPPLEMENTARY_MASTERY_CEILING, 82);
+  assert.equal(effectiveSupplementaryMastery({
+    unlocked: true,
+    mastery: 100,
+    retention: 100,
+    lastStudiedWeek: 20,
+  }), 82);
 });
 
 test("真实题库每个模块都可抽题，四项 T/F 按 4/3/2 重合计权", () => {
@@ -41,8 +52,39 @@ test("长期不联系会压低恋爱和挚友关系，分手和复合最多一�
   assert.equal(attemptRelationshipReunion(reunion.relation, "warm", "REUNION", 13).outcome, "unavailable");
 });
 
+test("真题旧新档分别处理，未答完和已计分状态不会在刷新后串卷", () => {
+  const questions = drawRealQuestions("SAVE-REAL-ANSWERS");
+  const original = { assessmentId: "national-theory-1-57", context: "国赛理论", questions, index: 2,
+    responses: [["T", "F", "F", "T"], "abandoned", ["F", null, "T", null], null], finished: false };
+  const saved = JSON.parse(JSON.stringify(saveRealQuestionSession(original)));
+  assert.deepEqual(saved.questionIds, questions.map((question) => question.id));
+  assert.equal(saved.questions, undefined);
+  assert.deepEqual(restoreRealQuestionSession(saved, original.assessmentId), original);
+  assert.equal(restoreRealQuestionSession(saved, "another-exam"), null);
+  assert.equal(restoreRealQuestionSession(undefined, original.assessmentId), null);
+  assert.equal(restoreRealQuestionSession({ ...saved, finished: true }, original.assessmentId), null);
+  assert.equal(readyToSubmitRealQuestions(original), false);
+  const finished = { ...original, index: 3, finished: true, responses: [...original.responses.slice(0, 2), questions[2].answers, "abandoned"] };
+  const restored = restoreRealQuestionSession(saveRealQuestionSession(finished), original.assessmentId);
+  assert.deepEqual(restored, finished);
+  assert.equal(readyToSubmitRealQuestions(restored), false);
+  assert.equal(readyToSubmitRealQuestions({ ...restored, finished: false }), true);
+  assert.equal(restoreRealQuestionSession({ ...saved, index: 3 }, original.assessmentId).index, 2);
+});
+
+test("最新续玩跳过损坏、空档和未知版本，长档仍保留原始内容", () => {
+  const first = JSON.stringify({ version: 1, playerStats: { san: 64 }, savedAt: "2026-11-20", week: 52 });
+  const second = JSON.stringify({ version: 1, playerStats: { san: 27 }, savedAt: "2026-11-21", week: 108,
+    weekRecords: Array.from({ length: 106 }, (_, i) => ({ week: i + 1, history: ["旧记录"] })) });
+  assert.equal(latestCareerSave(["{", first, null, '{"version":9,"playerStats":{},"savedAt":"2027-01-01"}', second]), second);
+  assert.equal(parseCareerSave(second).weekRecords.length, 106);
+  assert.equal(parseCareerSave('{"version":1,"playerStats":[]}'), null);
+  assert.equal(latestCareerSave([null, "{", "[]"]), null);
+});
+
 test("开发者更新日志保持倒序且本次内容已登记", () => {
   assert.ok(developerChangelog.length >= 2);
-  assert.equal(developerChangelog[0].version, "1.1.2");
-  assert.ok(developerChangelog[0].items.some((item) => item.includes("人物记忆")));
+  assert.equal(developerChangelog[0].version, "1.2.0-dev");
+  assert.ok(developerChangelog[0].items.some((item) => item.includes("心理韧性")));
+  assert.ok(developerChangelog[0].items.some((item) => item.includes("后日谈")));
 });

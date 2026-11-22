@@ -89,39 +89,19 @@ export function causalPriority(event: CausalEventLike) {
   return Math.max(1, event.causality.followUpWeight ?? 1.35);
 }
 
-function finalSentence(text: string) {
-  const sentences = text
-    .split(/(?<=[。！？])/)
-    .map((part) => part.trim())
-    .filter(Boolean);
-  const sentence = sentences.at(-1) ?? text;
-  return sentence.length > 92 ? `${sentence.slice(0, 90)}……` : sentence;
-}
-
-/** 给后续节点补入真实的上一次结果，而不是泛泛的“此前发生过某事”。 */
-export function withCausalContinuity<T extends CausalEventLike>(
-  event: T,
-  memories: NarrativeMemory[],
-): T {
-  const previousIds = [
-    ...(event.causality?.requiresEvents ?? []),
-    ...(event.causality?.requiresAnyEvents ?? []),
-  ];
-  const previous = [...memories]
-    .reverse()
-    .find((memory) => previousIds.includes(memory.eventId));
-  if (!previous) return event;
-  const prelude = `前情记忆 · 第${previous.week}周，你选择了“${previous.choiceTitle}”。${finalSentence(previous.result)}`;
-  if (event.body[0] === prelude) return event;
-  return { ...event, body: [prelude, ...event.body] };
-}
-
 export function recordNarrativeMemory(input: NarrativeMemory) {
   return {
     ...input,
     tags: [...new Set(input.tags)],
     result: input.result.trim(),
   };
+}
+
+/** Older saves may already contain the generated recap as a story paragraph. */
+export function removeLegacyMemoryPrelude<T extends CausalEventLike>(event: T): T {
+  return /^前情记忆 · 第\d+周，你选择了/.test(event.body[0] ?? "")
+    ? { ...event, body: event.body.slice(1) }
+    : event;
 }
 
 export type CausalCatalogIssue = {
