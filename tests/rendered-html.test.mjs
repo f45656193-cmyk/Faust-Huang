@@ -38,8 +38,10 @@ test("server-renders the biology olympiad simulator start screen", async () => {
   assert.match(html, /<input[^>]+id="seed"[^>]+value=""/);
   assert.doesNotMatch(html, /BIO-527184/);
   assert.match(html, /生成档案/);
-  assert.match(html, /HUMANITY BUILD · (?:<!-- -->)?1\.2\.0(?:<|$)/);
-  assert.doesNotMatch(html, />剧情文本编辑器<\/button>|aria-label="开发者剧情文本编辑器"|1\.2\.0-dev/);
+  assert.match(html, /生竞人生<\/button>[^]*?by Faustian<\/span>[^]*?感谢生竞幻想乡群友共创/);
+  assert.match(html, /href="https:\/\/github\.com\/f45656193-cmyk\/Faust-Huang\/issues\/new"[^>]*>Bug 反馈与建议<\/a>/);
+  assert.match(html, /HUMANITY BUILD · (?:<!-- -->)?1\.2\.1(?:<|$)/);
+  assert.doesNotMatch(html, />剧情文本编辑器<\/button>|aria-label="开发者剧情文本编辑器"|1\.2\.1-dev/);
 });
 
 test("keeps the ten-slot save archive and competition systems in source", async () => {

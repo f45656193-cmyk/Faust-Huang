@@ -9,6 +9,7 @@ import { dropoutReceiptEvent, eventChoicesForDisplay } from "./held-choice-event
 import { advanceLowSanAftercare, healthExamAttendance, type LowSanHistory } from "./low-san.ts";
 import { healthExamAbsenceEvent, lowSanAftercareCount, lowSanAftercareEvent, lowSanEpilogueEvents, lowSanExitEvent, postHealthPauseEvent } from "./low-san-text.ts";
 import type { GameEvent } from "./game-data.ts";
+import { regularReturnWeek } from "./regular-school.ts";
 
 export type PostSubject =
   | "语文"
@@ -47,6 +48,8 @@ export type PostCareerInput = {
   originAcademic: number;
   retiredWeek: number;
   retired: boolean;
+  /** Earlier grades were already played on the normal school calendar. */
+  regularSchoolCompleted?: boolean;
   retirementLabel?: string;
   academics: number;
   reasoning: number;
@@ -360,7 +363,9 @@ export function createPostCareer(input: PostCareerInput): PostCareerState {
     interviewPrep: 0,
     collapseWarnings: 0,
     history: [
-      input.lowSanHistory?.exit === "depleted" ? "竞赛安排结束，先暂停到校。" : input.retired
+      input.lowSanHistory?.exit === "depleted" ? "竞赛安排结束，先暂停到校。" : input.regularSchoolCompleted
+        ? "退赛后，你在原班读到了高三开学。"
+        : input.retired
         ? `${input.retirementLabel ?? "退赛谈话"}结束后，你回到了常规课堂。`
         : `第二次全国决赛结束，你带着全国第${input.nationalRank ?? "—"}名回到班级。`,
     ],
@@ -965,8 +970,12 @@ export function postCareerStoryMotion(state: PostCareerState, input: PostCareerI
 }
 
 function reentryBridgeCount(input: PostCareerInput) {
-  if (!input.retired) return 0;
+  if (!input.retired || input.regularSchoolCompleted) return 0;
   return input.retiredWeek <= 16 ? 4 : input.retiredWeek <= 40 ? 3 : input.retiredWeek <= 64 ? 2 : 1;
+}
+
+function needsAftercareIntake(input: PostCareerInput, step: number, history: LowSanHistory) {
+  return history.diagnosisWeek === undefined || (step === 0 && regularReturnWeek(input.lifeTags ?? []) !== undefined);
 }
 
 function postReentryEvent(state: PostCareerState, input: PostCareerInput): GameEvent | undefined {
@@ -1114,7 +1123,8 @@ export function getPostScene(
       detail: "本场不记分数和名次。", choices: [{ id: "health-post-absence", title: "确认缺考", hint: "" }] };
   }
   if (state.stage === "low-san-aftercare" && state.lowSanAftercare) {
-    return postSceneFromEvent(customizeEvent(lowSanAftercareEvent(state.lowSanAftercare.step, state.lowSanAftercare.history.diagnosisWeek === undefined)));
+    return postSceneFromEvent(customizeEvent(lowSanAftercareEvent(state.lowSanAftercare.step,
+      needsAftercareIntake(input, state.lowSanAftercare.step, state.lowSanAftercare.history))));
   }
   if (state.stage === "dropout-receipt") return postSceneFromEvent(customizeEvent(dropoutReceiptEvent));
   const pendingLetter = pendingFutureLetter(state, input);
@@ -1328,7 +1338,7 @@ function advancePostCareerChoice(
   if (healthExam?.attendance === "unable") return state;
   if (state.stage === "low-san-aftercare" && state.lowSanAftercare) {
     const { step, history } = state.lowSanAftercare;
-    const choice = customizeEvent(lowSanAftercareEvent(step, history.diagnosisWeek === undefined)).choices.find((item) => item.id === choiceId);
+    const choice = customizeEvent(lowSanAftercareEvent(step, needsAftercareIntake(input, step, history))).choices.find((item) => item.id === choiceId);
     if (!choice || !history.exit) return state;
     const attended = choice.id === "visit";
     const health = advanceLowSanAftercare(history, attended, input.seed, step);
@@ -1337,10 +1347,11 @@ function advancePostCareerChoice(
       san: round1(clamp(state.san + 6 + progress * 3)), mindset: round1(clamp(state.mindset + 3 + progress * 3)),
       lowSanAftercare: { step: step + 1, history: health } };
     if (step + 1 < lowSanAftercareCount) return next;
-    const endingScene = customizeEvent(lowSanExitEvent(history.exit, history.incidentKind));
+    const pausedAfterReturning = history.exit === "depleted" && regularReturnWeek(input.lifeTags ?? []) !== undefined;
+    const endingScene = customizeEvent(pausedAfterReturning ? postHealthPauseEvent() : lowSanExitEvent(history.exit, history.incidentKind));
     const future = lowSanEpilogueTail(health, customizeEvent);
     return { ...next, stage: "ending", ending: {
-      title: endingScene.title, subtitle: history.exit === "depleted" ? "暂停到校 · 离开竞赛组"
+      title: endingScene.title, subtitle: pausedAfterReturning ? "暂停到校" : history.exit === "depleted" ? "暂停到校 · 离开竞赛组"
         : history.exit === "voluntary" ? "离开竞赛组 · 回到课堂" : "离队结局 · 回到课堂",
       body: endingScene.body.join("\n\n"), closingScene: choice.result, epilogue: future[0]?.text ?? "", futureTitle: future[0]?.title,
       epilogueParagraphs: future.map(({ text }) => text),

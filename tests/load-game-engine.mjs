@@ -62,7 +62,7 @@ export function loadGameEngine(legacy = false) {
       fileName: entry,
     }).outputText;
     if (entry === "page.tsx") {
-      output += "\nmodule.exports.gameEngine = { simulateProvincialExam, simulateNationalExam, generateAssessmentRecap, getWeekPhase, makeBookAction, adjustedWeeklyEffects, applyEffects, updateBookStudy, weightedModuleProgress, calendarFor, origins, pageFlowDeveloperCatalog, resolveRealQuestionRecap, assessmentFollowUpEvent, nextNationalFlowEvent, restoreNationalFlowEvent, restoreNationalTheoryTags, findMilestoneEvent, findWeeklyEvent, weeklyEventIds, PostCareerScreen, rivalSnapshot, RivalsPage, StudyMethodCard, generatedCoreRivalContexts, hashSeed, provinceFieldProfile };\n";
+      output += "\nmodule.exports.gameEngine = { simulateProvincialExam, simulateNationalExam, generateAssessmentRecap, getWeekPhase, makeBookAction, adjustedWeeklyEffects, applyEffects, updateBookStudy, weightedModuleProgress, calendarFor, origins, pageFlowDeveloperCatalog, resolveRealQuestionRecap, assessmentFollowUpEvent, nextNationalFlowEvent, restoreNationalFlowEvent, restoreNationalTheoryTags, findMilestoneEvent, findWeeklyEvent, weeklyEventIds, PostCareerScreen, rivalSnapshot, RivalsPage, StudyMethodCard, generatedCoreRivalContexts, hashSeed, provinceFieldProfile, rivalsForSeed };\n";
     }
     fs.writeFileSync(path.join(root, "app", entry.replace(/\.tsx?$/, ".js")), output);
   }

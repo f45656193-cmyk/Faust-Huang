@@ -348,7 +348,8 @@ test("档案齐全且人物名可替换，正常投入不用一直透支，视�
   assert.match(page, /milestone \?\? healthEvent \?\? filterLowSanOptionalEvent/);
   assert.match(page, /filterLowSanOptionalEvent\(queuedEvent, lowSanHistory, reviewedStats.san\)/);
   assert.match(page, /filterLowSanOptionalEvent\(queuedEvent, lowSanHistory, nextStats.san\)/);
-  assert.match(page, /const scene = urgent \?\? earlyLowSanScene\(lowSanHistory,[\s\S]*?setPendingEvent\(\(current\) => urgent \? event : current \?\? event\)/);
+  assert.match(page, /const ordinaryScene = earlyLowSanScene\(history, context\) \?\? lowSanCheckIn\(history, context\)/);
+  assert.match(page, /const scene = urgent \?\? \(regularSchoolOnly \? regularSchoolHealthScene\(ordinaryScene, ordinaryCalendar\.inClass\) : ordinaryScene\)[\s\S]*?setPendingEvent\(\(current\) => urgent \? event : current \?\? event\)/);
   assert.match(page, /hasLabExperience: nextStats\.experimentUnlocked &&/);
   assert.match(page, /const assessmentItem = fixedThisWeek\.find/);
   assert.match(page, /className="shell week-shell exam-shell health-absence-shell"/);

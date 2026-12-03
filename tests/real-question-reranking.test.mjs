@@ -195,6 +195,11 @@ test("新生成的实际国赛保存完整配对赛场，加权后的资格人�
     assert.equal(original.competitorField.length, original.participants - 1);
     assert.equal(new Set(original.competitorField.map((item) => item.index)).size, original.participants - 1);
     assert(original.competitorField.some((item) => item.rivalId === rival.id));
+    const rankedTheory = [...original.competitorField].sort((a, b) => b.theoryRaw - a.theoryRaw || a.index - b.index);
+    const rivalPosition = rankedTheory.findIndex((item) => item.rivalId === rival.id);
+    const expectedRank = rivalPosition + 1 + Number(original.theoryRaw >= rankedTheory[rivalPosition].theoryRaw);
+    assert.equal(original.namedResults[0].theoryRank, expectedRank);
+    assert.equal(original.namedResults[0].qualifiedForExperiment, expectedRank <= 240);
     const before = structuredClone(original);
     for (const correct of [true, false]) {
       const result = finishNational(original, correct);

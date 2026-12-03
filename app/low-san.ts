@@ -136,7 +136,7 @@ export function lowSanCollapseScene(history: LowSanHistory, san: number, offCamp
 
 export function lowSanCheckIn(history: LowSanHistory, ctx: LowSanCheck): LowSanScene | undefined {
   if (history.exit || ctx.san > 34 || ctx.calendarBusy || history.appointment && history.appointment.week <= ctx.week + 1 ||
-      !["clinic", "coach", "conflict", "conference", "done"].includes(history.next) ||
+      !["clinic", "coach", "conflict", "conference", "recovery", "done"].includes(history.next) ||
       ctx.week - Math.max(history.lastScene, history.lastCheckIn ?? 0) < (ctx.san <= 23 ? 2 : 3)) return undefined;
   const count = history.checkIns ?? 0;
   if (ctx.offCampus) return { stage: "followup", variant: "training" };

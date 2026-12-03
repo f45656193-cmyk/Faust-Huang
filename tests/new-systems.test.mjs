@@ -84,7 +84,10 @@ test("最新续玩跳过损坏、空档和未知版本，长档仍保留原始�
 
 test("开发者更新日志保持倒序且本次内容已登记", () => {
   assert.ok(developerChangelog.length >= 2);
-  assert.equal(developerChangelog[0].version, "1.2.0-dev");
-  assert.ok(developerChangelog[0].items.some((item) => item.includes("心理韧性")));
-  assert.ok(developerChangelog[0].items.some((item) => item.includes("后日谈")));
+  assert.equal(developerChangelog[0].version, "1.2.1-dev");
+  assert.ok(developerChangelog[0].items.some((item) => item.includes("小卖部") && item.includes("图标")));
+  assert.ok(developerChangelog[0].items.some((item) => item.includes("书桌抽屉")));
+  assert.equal(developerChangelog[1].version, "1.2.0");
+  assert.ok(developerChangelog[1].items.some((item) => item.includes("心理韧性")));
+  assert.ok(developerChangelog[1].items.some((item) => item.includes("后日谈")));
 });

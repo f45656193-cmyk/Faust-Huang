@@ -6,11 +6,29 @@ export type DeveloperChangelogEntry = {
 };
 
 /** Update this list before every public upload. Newest entry first. */
-export const currentGameVersion = process.env.NODE_ENV === "production" ? "1.2.0" : "1.2.0-dev";
+export const currentGameVersion = process.env.NODE_ENV === "production" ? "1.2.1" : "1.2.1-dev";
 
 export const developerChangelog: DeveloperChangelogEntry[] = [
   {
     version: currentGameVersion,
+    date: "2026-12-03",
+    title: "校园日常与竞赛路线修复",
+    items: [
+      "修复小卖部四件商品在公开版不显示图标的问题。",
+      "校准小卖部和书桌抽屉的像素图，U 盘、野外观察盒等图标不再被裁掉一部分。",
+      "对手成绩标明届次。联赛同分注明并列，评议期间不把估分当正式成绩；国赛实验资格按实际名单显示。",
+      "具名选手的联赛成绩会按 0.2 分小幅浮动，保留已有存档的分数。",
+      "同届队友的起点、成长快慢和后劲拉开差距，联赛和国赛按参赛时的水平结算。",
+      "每个世界有四到六名本校同届队友，重读存档不会重抽名单。",
+      "省队名单确认后进入停课，直到该届国赛结束；其间不排常规课和学校考试。",
+      "退赛后按当时的年级回班，照常上课和参加校考，高三开学才进入高三剧情。",
+      "新增校园日常、答疑、班赛和考后聚餐等事件。有些选择会在过几周后接到新的情节。",
+      "秋季校运会、元旦晚会、春季研学和远足各有自己的活动周。在队也会遇到，能去多久要看学校和竞赛组怎么安排。",
+      "首页加上作者署名，可从「Bug 反馈与建议」打开 GitHub 反馈页。",
+    ],
+  },
+  {
+    version: "1.2.0",
     date: "2026-11-22",
     title: "压力与成长",
     items: [

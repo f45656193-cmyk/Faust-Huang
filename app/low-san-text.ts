@@ -5,6 +5,11 @@ type SceneCopy = { title: string; body: string; choices: GameChoice[] };
 const pick = (id: string, title: string, result: string, effects: GameEffect = {}): GameChoice => ({ id, title, result, effects, preview: "" });
 
 const scenes: Record<string, SceneCopy> = {
+  "collapse-regular-school": {
+    title: "下周的课先请假",
+    body: "家里和班主任把前几次请假的日期对了一遍，发现你这周没有完整听过一天课。老师问要不要取书，你张了张口，半天只说出一本。家里把书名写下来，又留了一行给要重约的门诊。回校的日期没人催你填，你把手里的校卡解下来，放到那张纸旁边。",
+    choices: [pick("handover", "把请假的事定下来", "班主任把请假条夹进考勤本，说同桌会帮你留好发下来的资料。你没有再问缺掉的卷子补不补，先把要带走的书装起来。一共没几本，包还是挂在椅背上，两次伸手都没拎起来。家里等你站好，才把包提走。")],
+  },
   "collapse-known": {
     title: "队里的考勤页停在这一格",
     body: "教练原来还在等你确定下次什么时候到。今天班主任一起过来，把那页考勤翻过去，说先按缺席处理，后面的训练也撤下。家里拿来了你的外套，说已经问过能不能补一次门诊。你想把桌边的讲义先看完，抬眼才发现大家在等你穿鞋。那句话没说出去，讲义从头到尾还摊在同一页。",
@@ -250,7 +255,7 @@ const disclosureResults: Record<string, Record<string, string>> = {
 };
 
 const variantLabels: Record<string, string> = {
-  "collapse-known": "已有就诊记录", "collapse-departure": "首次暂停", "collapse-training": "外培中提前返程",
+  "collapse-known": "已有就诊记录", "collapse-departure": "首次暂停", "collapse-training": "外培中提前返程", "collapse-regular-school": "回班后暂停到校",
   "followup-teacher": "班主任预约", "followup-family": "家长安排", "followup-coach": "教练减量", "followup-self": "主动预约", "followup-after": "咨询后回访", "followup-training": "带队老师安排",
   "overwork-sunday": "周末闹铃", "overwork-bus": "坐过站",
   "school-teacher": "班主任发现", "school-coach": "教练发现",

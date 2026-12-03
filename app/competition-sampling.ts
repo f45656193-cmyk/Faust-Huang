@@ -6,6 +6,12 @@ export function competitionDraw(hash: number) {
   return ((mixed ^ (mixed >>> 16)) >>> 0) / 0x100000000;
 }
 
+/** A small 0.2-point spread around the existing whole-question simulation. */
+export function namedProvincialPartialCredit(score: number, maximum: number, rollA: number, rollB: number) {
+  const fifths = Math.round(score * 5) + Math.floor(rollA * 5) - Math.floor(rollB * 5);
+  return Math.max(0, Math.min(Math.floor(maximum * 5), fifths)) / 5;
+}
+
 export function rivalTrainingOffset(week: number, paceRoll: number, turningRoll: number, rhythmRoll: number) {
   const rate = (paceRoll - 0.5) * 0.13;
   const turningWeek = 18 + Math.round(turningRoll * 18);

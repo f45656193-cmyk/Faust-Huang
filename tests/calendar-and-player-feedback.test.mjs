@@ -7,11 +7,163 @@ import { rivals, textbooks } from "../app/game-data.ts";
 import { afterAssessmentReview, reviewStressChance } from "../app/assessment-review-events.ts";
 import { allowanceReplyDeveloperEvents, allowanceReplyEvent } from "../app/allowance-events.ts";
 import { competitionDisplayPoints, examAbilityFromMastery, leagueAbilityFromMastery, schoolDisplayPoints } from "../app/exam-scoring.ts";
-import { provincialPreparationCohort } from "../app/competition-sampling.ts";
+import { namedProvincialPartialCredit, provincialPreparationCohort } from "../app/competition-sampling.ts";
 import { removeLegacyMemoryPrelude } from "../app/narrative-causality.ts";
 import { revealedRivalImpressions } from "../app/rival-impressions.ts";
+import { createPostCareer } from "../app/post-career.ts";
+import { regularActionAllowed, regularReturnWeek, regularSchoolDeveloperCatalog, regularSchoolEvent, regularSchoolHealthHistory, regularSchoolHealthScene, regularSchoolWeek } from "../app/regular-school.ts";
+import { freshLowSanHistory } from "../app/low-san.ts";
+import { makeLowSanEvent } from "../app/low-san-text.ts";
+import { campusActivityDeveloperCatalog, campusActivityForWeek } from "../app/campus-activities.ts";
+import { monthMonday } from "../app/school-calendar.ts";
 
 const engine = loadGameEngine();
+
+test("退赛后沿当前年级过周，保留校考但不再排竞赛，完成校历后直接接高三开学", () => {
+  const year = 2027;
+  const fallOfSecondYear = engine.calendarFor(year, 1).secondSchoolWeek;
+  const phase = (week, retiredWeek) => engine.getWeekPhase(week, 60, engine.calendarFor(year, week),
+    ["已退赛", "正式停课", "第1次省赛-进入省队", `regular-return-week:${retiredWeek}`]);
+  const early = phase(10, 10);
+  assert.match(early.label, /高一上.*回班/);
+  const late = phase(fallOfSecondYear, fallOfSecondYear);
+  assert.match(late.label, /高二上.*回班/);
+  assert(late.fixed.some(({ assessment }) => assessment?.title === "开学摸底考"));
+  const secondLeague = engine.calendarFor(year, 1).secondExamWeek;
+  assert(phase(secondLeague, fallOfSecondYear).fixed.every(({ assessment }) => assessment?.type !== "competition"));
+  assert([secondLeague - 1, secondLeague].some((week) =>
+    phase(week, fallOfSecondYear).fixed.some(({ assessment }) => assessment?.title === "学校期中考试")));
+  const post = createPostCareer({ seed: "REGULAR-CALENDAR", name: "测试", originId: "ordinary", originAcademic: 60,
+    retiredWeek: 10, retired: true, regularSchoolCompleted: true, academics: 545, reasoning: 50, biologyMastery: 40,
+    experiment: 20, san: 65, mindset: 60, social: 40, familySupport: 50, coachFavor: 8, peerFavor: 40, nationalRank: null });
+  assert.equal(post.stage, "return");
+  assert.equal(post.bridgeRemaining, 0);
+});
+
+test("高一和高二回班后保留两年校历，只在高三开学结束周计划", () => {
+  for (const year of [2022, 2027, 2033]) {
+    const initial = engine.calendarFor(year, 1);
+    const calendar = Array.from({ length: 130 }, (_, i) => {
+      const { weekStart } = engine.calendarFor(year, i + 1);
+      return [weekStart, regularSchoolWeek(initial.start, weekStart)];
+    });
+    const opening = calendar.findIndex(([, phase]) => phase.gradeThree);
+    assert(opening > initial.secondNationalWeek);
+    assert.equal(calendar[opening][0].getMonth(), 8);
+    assert.match(calendar[opening - 1][1].label, /高二结束后的暑假/);
+    assert.deepEqual(calendar.filter(([, phase]) => phase.label.includes("寒假")).map(([, phase]) => phase.label),
+      [...Array(4).fill("高一寒假"), ...Array(4).fill("高二寒假")]);
+    assert.equal(calendar.filter(([, phase]) => phase.exam?.key === "final").length, 4);
+  }
+  assert.equal(regularReturnWeek(["已退赛", "regular-return-week:65"]), 65);
+  assert.equal(regularReturnWeek(["已退赛"]), undefined);
+  assert.equal(regularActionAllowed({ id: "coach-talk", category: "relationship" }), false);
+  assert.equal(regularActionAllowed({ id: "regular-office-hour", category: "regular" }), true);
+  assert.equal(regularActionAllowed({ id: "experiment", category: "study" }), false);
+});
+
+test("常规事件跟着上课、考完和玩家自己的选择走，假期不会冒出课堂剧情", () => {
+  const catalog = regularSchoolDeveloperCatalog();
+  assert.equal(catalog.length, 9);
+  assert(catalog.every((event) => event.concealConsequences && event.choices.length >= 2));
+  const query = (extras) => regularSchoolEvent({
+    week: 23, term: 1, inClass: true, resolved: [], tags: [], recentSchoolExam: false, draw: 1, ...extras,
+  });
+  const prior = "school-life-return-desk";
+  assert.equal(query({ returningSince: 21 })?.id, prior);
+  assert.equal(query({ returningSince: 21, inClass: false }), null);
+  assert.equal(query({ returningSince: 21, resolved: [prior], tags: ["tag-week:school-life:asked-math:22"] }), null);
+  assert.equal(query({ returningSince: 21, resolved: [prior], tags: ["tag-week:school-life:asked-math:21"] })?.id, "school-life-borrowed-corner");
+  assert.equal(query({ resolved: [prior], tags: ["tag-week:school-life:helped-board:21"] })?.id, "school-life-spare-print");
+  const resolved = catalog.filter((event) => event.id !== "school-life-exam-walk").map((event) => event.id);
+  assert.equal(query({ resolved, draw: 0 }), null);
+  assert.equal(query({ resolved, draw: 0, recentSchoolExam: true })?.id, "school-life-exam-walk");
+  assert.equal(query({ resolved: catalog.filter(({ id }) => id !== "school-life-summer-packet").map(({ id }) => id), draw: 0 }), null);
+  const final = catalog.filter(({ id }) => id !== "school-life-summer-packet").map(({ id }) => id);
+  assert.equal(query({ resolved: final, draw: 0, term: 4 }), null);
+  assert.equal(query({ resolved: final, draw: 0, term: 4, nearSummerFinal: true })?.id, "school-life-summer-packet");
+});
+
+test("已经离队后保留就诊记录和预约，归零时走学校请假而非再次办离队", () => {
+  const history = { ...freshLowSanHistory(), next: "coach", diagnosisWeek: 17, appointment: { week: 19, by: "school" } };
+  const resumed = regularSchoolHealthHistory(history);
+  assert.deepEqual(resumed, { ...history, next: "recovery" });
+  assert.deepEqual(regularSchoolHealthScene({ stage: "school", variant: "coach" }, true), { stage: "school", variant: "teacher" });
+  assert.equal(regularSchoolHealthScene({ stage: "school", variant: "coach" }, false), undefined);
+  const collapse = makeLowSanEvent(regularSchoolHealthScene({ stage: "collapse", variant: "known" }, true), 21, resumed);
+  assert.equal(collapse.title, "下周的课先请假");
+  assert.doesNotMatch(JSON.stringify(collapse.body), /训练|离队|教练/);
+});
+
+test("校运会、元旦晚会、研学和远足各在自己的活动周触发，同一学年不重复", () => {
+  const defaultContext = { week: 30, inSchoolTerm: true, offCampus: false, retired: true, competitionLeave: false,
+    competitionExamWeek: false, schoolSupport: 60, coachFavor: 20, resolved: [], roll: () => 0.9 };
+  const pick = (weekStart, overrides = {}) => campusActivityForWeek({ weekStart, ...defaultContext, ...overrides });
+  for (const year of [2022, 2026, 2027, 2033]) {
+    const { start } = engine.calendarFor(year + 1, 1);
+    const found = [];
+    const resolved = [];
+    for (let week = 10; week <= 106; week++) {
+      const { weekStart } = engine.calendarFor(year + 1, week);
+      const term = regularSchoolWeek(start, weekStart);
+      const event = pick(weekStart, { week, inSchoolTerm: term.inClass, resolved });
+      if (!event) continue;
+      resolved.push(event.id);
+      found.push([event.archive.group, weekStart.getMonth() + 1]);
+      assert.equal(event.trigger.earliestWeek, week);
+      assert.equal(pick(weekStart, { resolved }), null);
+    }
+    assert.deepEqual(found, Array.from({ length: 2 }).flatMap(() => [["校运会", 10], ["元旦晚会", 12], ["春季研学", 3], ["春季远足", 4]]));
+  }
+  assert.equal(pick(monthMonday(2027, 1)), null);
+  assert.equal(pick(monthMonday(2027, 10, 3), { inSchoolTerm: false }), null);
+  assert.equal(pick(monthMonday(2027, 10, 3), { offCampus: true }), null);
+});
+
+test("校园活动跟随在队状态、训练压力和学校许可，三种版本都在编辑器里", () => {
+  const when = monthMonday(2027, 3, 3);
+  const context = { weekStart: when, week: 43, inSchoolTerm: true, offCampus: false, retired: false,
+    competitionLeave: false, competitionExamWeek: false, schoolSupport: 46, coachFavor: 15, resolved: [] };
+  const at = (roll, overrides = {}) => campusActivityForWeek({ ...context, ...overrides,
+    roll: (key) => key.endsWith("-permission") ? roll : 0 });
+  assert.equal(at(0.9).archive.variantKey, "open");
+  assert.equal(at(0.35).archive.variantKey, "split");
+  assert.equal(at(0.35, { competitionExamWeek: true }).archive.variantKey, "blocked");
+  assert.equal(at(0.99, { competitionLeave: true }).archive.variantKey, "blocked");
+  assert.equal(at(0, { retired: true, competitionLeave: true }).archive.variantKey, "open");
+  const catalog = campusActivityDeveloperCatalog();
+  assert.equal(catalog.length, 12);
+  assert.equal(new Set(catalog.map((event) => event.id + "::" + event.archive.variantKey)).size, 12);
+  assert.equal(new Set(catalog.map(({ title }) => title)).size, 12);
+  assert(catalog.every((event) => event.lowSanOptional && event.concealConsequences &&
+    event.choices.every((choice) => choice.preview === "" && choice.textAlias)));
+  const live = at(0.35);
+  const customized = engine.applyStoryTextOverride(live, { [live.textAlias + "::split"]: { title: "测试覆盖",
+    choices: { [live.choices[0].textAlias]: { title: "测试选项" } } } });
+  assert.equal(customized.title, "测试覆盖");
+  assert.equal(customized.choices[0].title, "测试选项");
+  assert.deepEqual(customized.choices[0].effects, live.choices[0].effects);
+});
+
+test("四项活动的开场周均可随种子浮动，错过首周可在窗口内补触发", () => {
+  const context = { week: 30, inSchoolTerm: true, offCampus: false, retired: true, competitionLeave: false,
+    competitionExamWeek: false, schoolSupport: 60, coachFavor: 20, resolved: [] };
+  const choose = (weekStart, roll, extra = {}) => campusActivityForWeek({ weekStart, ...context, roll: () => roll, ...extra });
+  for (const [group, first, next] of [
+    ["校运会", monthMonday(2027, 10, 2), monthMonday(2027, 10, 3)],
+    ["元旦晚会", new Date(2027, 11, 20, 12), new Date(2027, 11, 27, 12)],
+    ["春季研学", monthMonday(2028, 3, 3), monthMonday(2028, 3, 4)],
+    ["春季远足", monthMonday(2028, 4, 2), monthMonday(2028, 4, 3)],
+  ]) {
+    const early = choose(first, 0);
+    assert.equal(early?.archive.group, group);
+    assert.equal(choose(first, 0.9), null);
+    assert.equal(choose(first, 0, { offCampus: true }), null);
+    assert.equal(choose(next, 0.9)?.id, early.id);
+    assert.equal(choose(next, 0)?.id, early.id);
+    assert.equal(choose(next, 0, { resolved: [early.id] }), null);
+  }
+});
 const stats = {
   module1: 56, module2: 56, module3: 50, module4: 50, reasoning: 58, problemSpeed: 58, san: 65, mindset: 60,
   competitionNeglectWeeks: 0, regularNeglectWeeks: 7, academics: 450, familySupport: 99, coachFavor: 30, social: 85, peerFavor: 45,
@@ -51,6 +203,60 @@ test("同周有常规期中和联赛时两者都保留，停课只跳过常规",
   const secondTerm = engine.calendarFor(2022, calendar.secondSchoolWeek);
   assert(engine.getWeekPhase(calendar.secondSchoolWeek, 60, secondTerm, []).fixed.some(({ assessment }) => assessment?.type === "school"));
   assert(!engine.getWeekPhase(calendar.secondSchoolWeek, 60, secondTerm, ["正式停课"]).fixed.some(({ assessment }) => assessment?.type === "school"));
+});
+
+test("两届省队名单当周起停课至国赛当周，独立停课状态仍按原规程处理", () => {
+  for (const year of [2022, 2026, 2027, 2033]) {
+    const calendar = engine.calendarFor(year, 1);
+    for (const [attempt, exam, national] of [[1, calendar.firstExamWeek, calendar.firstNationalWeek], [2, calendar.secondExamWeek, calendar.secondNationalWeek]]) {
+      const tags = [`第${attempt}次省赛-进入省队`, `第${attempt}次省赛后-准备退赛`];
+      const phase = (week, selectedTags) => engine.getWeekPhase(week, 60, engine.calendarFor(year, week), selectedTags);
+      assert.equal(phase(exam + 3, tags).isLeave, false);
+      assert.equal(phase(exam + 4, []).isLeave, false);
+      for (let week = exam + 4; week <= national; week++) {
+        const stopped = phase(week, tags);
+        assert(stopped.isLeave && stopped.isTraining);
+        assert(!stopped.hasIndependentLeave);
+        assert.match(stopped.label, /停课/);
+        assert(stopped.fixed.every((item) => !item.assessment || item.assessment.type !== "school"));
+        assert(stopped.fixed.every((item) => !/五天常规课程|回班补常规/.test(item.title)));
+      }
+      assert(phase(national, tags).fixed.some((item) => item.assessment?.id.startsWith("national-theory-")));
+      assert.equal(phase(national + 1, tags).isLeave, false);
+      if (attempt === 1) assert(phase(calendar.secondSchoolWeek, tags).fixed.some((item) => item.assessment?.type === "school"));
+      assert(phase(Math.max(national + 1, calendar.formalLeaveWeek), [...tags, "正式停课"]).hasIndependentLeave);
+    }
+  }
+});
+
+test("NPC 分数随机档位有限，考试序列重排或重读不会改掉已有分数", () => {
+  const rolls = [0.1, 0.3, 0.5, 0.7, 0.9];
+  const scores = rolls.flatMap((a) => rolls.map((b) => namedProvincialPartialCredit(100, 156, a, b)));
+  assert.equal(new Set(scores).size, 9);
+  assert.equal(Math.min(...scores), 99.2);
+  assert.equal(Math.max(...scores), 100.8);
+  assert(Math.abs(scores.reduce((a, b) => a + b, 0) / scores.length - 100) < 1e-9);
+  assert.equal(namedProvincialPartialCredit(156, 156, 0.9, 0.1), 156);
+  assert.equal(namedProvincialPartialCredit(0, 156, 0.1, 0.9), 0);
+});
+
+test("对手卡区分本次联赛并列与旧国赛，评议稿不冒充正式成绩", () => {
+  const [first, second] = rivals.filter((rival) => rival.scope === "school-peer");
+  const named = [first, second].map((rival) => ({ rivalId: rival.id, score: 120 }));
+  const firstMeeting = { attemptNumber: 1, finalScore: 135, finalRank: 2, competitorScores: [140, 120, 120, 110], namedResults: named };
+  const secondDraft = { ...firstMeeting, attemptNumber: 2, draftScore: 135, finalScore: undefined, finalRank: undefined };
+  const firstNational = { attemptNumber: 1, namedResults: [{ rivalId: first.id, theoryRank: 140, finalRank: 134, medal: "金牌" }] };
+  const render = (provincialAttempts, nationalAttempts) => renderToStaticMarkup(createElement(engine.RivalsPage, {
+    stats, week: 105, seed: "TIED-RIVALS", remainingTime: 2, storyTags: [], schoolName: "测试中学", relationships: {},
+    retiredRivalIds: [], retiredRivalWeeks: {}, memories: [], provincialAttempts, nationalAttempts, onStudy() {}, onBack() {},
+  }));
+  const draftOnly = render([firstMeeting, secondDraft], [firstNational]);
+  assert.match(draftOnly, /第 1 次国赛/);
+  assert.match(draftOnly, /第 1 次联赛 · 120\/160 · 全省并列第 3 名/);
+  assert.doesNotMatch(draftOnly, /第 2 次联赛/);
+  const secondOfficial = render([firstMeeting, { ...secondDraft, finalScore: 135, finalRank: 2 }], [firstNational]);
+  assert.equal((secondOfficial.match(/第 2 次联赛 · 120\/160 · 全省并列第 3 名/g) ?? []).length, 2);
+  assert.doesNotMatch(secondOfficial, /第 1 次国赛/);
 });
 
 test("军训不抽刷题卷和考试事件，学校考试剧情等实际月考，机构剧情看当前机构", () => {
@@ -152,6 +358,10 @@ test("联赛老对手不会因名单列表换序而变分，相同年级有各�
     assert(new Set(gains.map((gain) => Math.round(gain))).size > 1);
     assert.equal(engine.rivalSnapshot(candidates[0].rival, seed, 25).level, engine.rivalSnapshot(candidates[0].rival, seed, 54, 25).level);
   }
+  const acrossSeeds = ["GROW-A", "GROW-B", "GROW-C"].flatMap((seed) =>
+    engine.simulateProvincialExam(stats, seed, 50, 1, world, 0, candidates).namedResults.map((item) => item.score));
+  assert(acrossSeeds.some((score) => !Number.isInteger(score)), "具名选手的实际成绩不能还只按整题计分");
+  assert(acrossSeeds.every((score) => Math.abs(score * 5 - Math.round(score * 5)) < 1e-9));
 });
 
 test("长期备赛人数随省份和赛季变化，小圈子允许低于150，具名选手不叠加", () => {
@@ -162,6 +372,28 @@ test("长期备赛人数随省份和赛季变化，小圈子允许低于150，�
   assert.equal(larger.otherSerious + 90 + 1, larger.targetSerious);
   assert.equal(provincialPreparationCohort(1500, 100, 1.1, 0.9).targetSerious, larger.targetSerious);
   assert.deepEqual(provincialPreparationCohort(10, 8, 1, 0.999), { targetSerious: 10, otherSerious: 1 });
+});
+
+test("同届队友在开局和中期有明确实力梯度，强弱人选随世界种子变化", () => {
+  const strongest = new Set();
+  const rosterSizes = new Set();
+  const base = rivals.filter(({ scope }) => scope === "school-peer");
+  for (let i = 0; i < 20; i++) {
+    const seed = `TEAM-STRENGTH-${i}`;
+    const peers = engine.rivalsForSeed(seed).filter(({ scope }) => scope === "school-peer");
+    assert.deepEqual(peers.slice(0, base.length), base);
+    assert.deepEqual(engine.rivalsForSeed(seed).filter(({ scope }) => scope === "school-peer"), peers);
+    assert.equal(new Set(peers.map(({ id }) => id)).size, peers.length);
+    rosterSizes.add(peers.length);
+    const opening = peers.map((rival) => engine.rivalSnapshot(rival, seed, 1).level);
+    const season = peers.map((rival) => engine.rivalSnapshot(rival, seed, 54).level);
+    assert(Math.max(...opening) - Math.min(...opening) >= 15);
+    assert(Math.max(...season) - Math.min(...season) >= 15);
+    assert(new Set(season.map((value, index) => Math.round(value - opening[index]))).size >= 3);
+    strongest.add(peers[opening.indexOf(Math.max(...opening))].id);
+  }
+  assert.deepEqual([...rosterSizes].sort(), [4, 5, 6]);
+  assert(strongest.size >= 3);
 });
 
 test("联赛基础学习换算保持单调，在高掌握区不再额外加分", () => {

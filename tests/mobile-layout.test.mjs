@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { competitionAbilities } from "../app/competition-abilities.ts";
 import { allowanceChanceLevel } from "../app/allowance-display.ts";
+import { itemSpriteStyle, shopItemSpriteStyle } from "../app/item-sprites.ts";
 
 const page = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
 const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
@@ -53,6 +54,43 @@ test("商店右侧给出收支，暂时没有公开效果的道具仍保留风�
   assert(!page.includes('道具只使用个人零花钱'));
   assert(!page.includes('rarityLabels['));
   assert.match(page, /className="store-item-name-price"\s*>\s*<h2>\{item.name\}<\/h2>\s*<div className="store-item-price">\s*<strong>¥\{salePrice\}<\/strong>/);
+});
+
+test("四张独立商品图标在根目录和 GitHub Pages 子路径下都能取到", async () => {
+  const image = await readFile(new URL("../public/items/causal-keepsakes.png", import.meta.url));
+  assert.equal(image.readUInt32BE(16), image.readUInt32BE(20));
+  for (const [subpath, base] of [["", "http://localhost:3000/"], ["/Faust-Huang", "https://f45656193-cmyk.github.io/Faust-Huang/"]]) {
+    for (let i = 0; i < 4; i++) {
+      const sprite = shopItemSpriteStyle(14 + i, i);
+      const asset = sprite.backgroundImage.slice(4, -1);
+      assert.equal(new URL(asset, base).pathname, `${subpath}/items/causal-keepsakes.png`);
+      assert.equal(sprite.backgroundSize, "200% 200%");
+      assert.equal(sprite.backgroundPosition, `${(i % 2) * 100}% ${Math.floor(i / 2) * 100}%`);
+    }
+  }
+});
+
+test("小卖部和书桌抽屉共用完整、不串格的图集取图范围", async () => {
+  const image = await readFile(new URL("../public/items/keepsake-atlas.png", import.meta.url));
+  const canvas = [image.readUInt32BE(16), image.readUInt32BE(20)];
+  // 实图中不透明像素的边界，右侧和下侧为开区间。
+  const examples = [[13, [772, 189, 905, 296]], [41, [156, 777, 300, 906]],
+    [53, [778, 928, 886, 1059]], [54, [921, 935, 1050, 1064]],
+    [61, [785, 1088, 903, 1225]], [63, [1084, 1086, 1217, 1226]]];
+  for (const [index, [left, top, right, bottom]] of examples) {
+    const sprite = itemSpriteStyle(index);
+    const shop = shopItemSpriteStyle(index);
+    assert.equal(shop.backgroundPosition, sprite.backgroundPosition);
+    assert.equal(shop.backgroundSize, sprite.backgroundSize);
+    const sizes = sprite.backgroundSize.split(" ").map(parseFloat);
+    const positions = sprite.backgroundPosition.split(" ").map(parseFloat);
+    const [width, height] = canvas.map((edge, i) => edge * 100 / sizes[i]);
+    const [x, y] = canvas.map((edge, i) => (edge - [width, height][i]) * positions[i] / 100);
+    assert(x <= left + 0.001 && y <= top + 0.001 && x + width >= right - 0.001 && y + height >= bottom - 0.001,
+      `图标 ${index} 的裁切框 [${x}, ${y}, ${width}, ${height}] 不包含完整道具`);
+    if (index === 53) assert(x + width <= 921, "不得带进右侧纪念物");
+  }
+  assert.match(page, /style=\{shopItemSpriteStyle\(item\.atlasIndex, item\.customSpriteIndex\)\}/);
 });
 
 test("周计划顶部按工具栏、日历和计划、状态排列，要钱与退赛只在页底", () => {
