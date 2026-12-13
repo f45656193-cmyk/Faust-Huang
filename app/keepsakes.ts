@@ -1,7 +1,12 @@
 import type { GameEffect } from "./game-data";
+import { campusKeepsakes } from "./campus-collection.ts";
+import { traitKeepsakes } from "./trait-collection.ts";
+import { isTrueSilverRank, nationalMedalForRank } from "./national-rules.ts";
 
 export type KeepsakeRarity = "white" | "green" | "blue" | "purple" | "gold";
 export type KeepsakeCategory =
+  | "campus"
+  | "trait"
   | "shop"
   | "competition"
   | "relationship"
@@ -18,7 +23,7 @@ export type KeepsakeContext = {
   experiment: number;
   experimentModules: number[];
   retiredRivalCount: number;
-  relationships: Array<{ route: string; bond: number; trust: number }>;
+  relationships: Array<{ route: string; bond: number; trust: number; studyTogether?: number }>;
   provincialAttempts: Array<{
     finalAward?: string;
     enteredTeam?: boolean;
@@ -48,6 +53,7 @@ export type KeepsakeDefinition = {
   reward?: GameEffect;
   shopItemId?: string;
   unlock: (context: KeepsakeContext) => boolean;
+  acquiredWeek?: (context: KeepsakeContext) => number;
   variant?: (context: KeepsakeContext) => Pick<KeepsakeDefinition, "name" | "rarity" | "description">;
 };
 
@@ -75,8 +81,8 @@ const actionTotal = (context: KeepsakeContext, fragment: string) =>
   Object.entries(context.actionCounts)
     .filter(([id]) => id.includes(fragment))
     .reduce((total, [, count]) => total + count, 0);
-const hasCloseRoute = (context: KeepsakeContext, route: string) =>
-  context.relationships.some((relationship) => relationship.route === route);
+// Individual rival-study-* keys also count conversations after retirement.
+const jointStudyCount = (context: KeepsakeContext) => context.actionCounts["rival-study"] ?? 0;
 
 const shopKeepsake = (
   id: string,
@@ -296,11 +302,11 @@ export const keepsakeDefinitions: KeepsakeDefinition[] = [
     category: "competition",
     atlasIndex: 32,
     description: "奖牌比想象中轻，资格与记忆比金属更重。",
-    unlock: (context) => context.nationalAttempts.some((attempt) => Boolean(attempt.medal)),
+    unlock: (context) => context.nationalAttempts.some((attempt) => attempt.finalRank != null && Boolean(attempt.medal)),
     variant: (context) => {
       const attempts = context.nationalAttempts;
       const bestRank = Math.min(...attempts.map((attempt) => attempt.finalRank ?? 999));
-      const medal = bestRank <= 150 ? "金牌" : bestRank <= 240 ? "真银牌" : bestRank <= 260 ? "银牌" : "铜牌";
+      const medal = isTrueSilverRank(bestRank) ? "真银牌" : nationalMedalForRank(bestRank);
       return {
         name: `国赛${medal}`,
         rarity: bestRank <= 150 ? "gold" : bestRank <= 240 ? "purple" : "blue",
@@ -335,7 +341,7 @@ export const keepsakeDefinitions: KeepsakeDefinition[] = [
     category: "relationship",
     atlasIndex: 35,
     description: "你们逐渐熟悉的，不只是对方会做什么，还有对方总会错在哪里。",
-    unlock: (context) => actionTotal(context, "rival-study-") >= 2,
+    unlock: (context) => jointStudyCount(context) >= 2,
   },
   {
     id: "repaired-bookmark",
@@ -399,8 +405,8 @@ export const keepsakeDefinitions: KeepsakeDefinition[] = [
     rarity: "white",
     category: "relationship",
     atlasIndex: 42,
-    description: "没有送达的文字并不虚假，只是没有成为两个人共同的现实。",
-    unlock: (context) => hasEvent(context, "-confession") && !hasCloseRoute(context, "dating"),
+    description: "信封被书压得很平。右上角的日期旁边，留着试笔时画的几个小圈。",
+    unlock: (context) => context.storyTags.includes("memory:family-letter-kept") || context.storyTags.includes("letter:blank"),
   },
   {
     id: "delivered-letter",
@@ -408,8 +414,8 @@ export const keepsakeDefinitions: KeepsakeDefinition[] = [
     rarity: "blue",
     category: "relationship",
     atlasIndex: 43,
-    description: "坦白没有解决所有问题，却结束了一段互相猜测。",
-    unlock: (context) => hasCloseRoute(context, "dating") && context.relationships.some((relationship) => relationship.trust >= 30),
+    description: "递过去的时候折得整整齐齐，拿回来却多了两道斜折痕。家里人读到一半总爱把纸翻过去，看看背面还有没有。",
+    unlock: (context) => context.storyTags.includes("memory:family-letter-delivered"),
   },
   {
     id: "matching-pens",
@@ -440,7 +446,12 @@ export const keepsakeDefinitions: KeepsakeDefinition[] = [
     category: "relationship",
     atlasIndex: 46,
     description: "同一页上有两种笔迹，也有一次被重新装订的裂口。",
-    unlock: (context) => hasCloseRoute(context, "dating") && context.experiment >= 22 && actionTotal(context, "rival-study-") >= 4,
+    unlock: (context) => {
+      if (context.experimentUnlocked === false || context.experiment < 22) return false;
+      // Older callers only counted joint study in aggregate. Don't attribute it across people.
+      const legacyCount = context.relationships.length === 1 ? jointStudyCount(context) : 0;
+      return context.relationships.some(item => item.route === "dating" && (item.studyTogether ?? legacyCount) >= 4);
+    },
   },
   {
     id: "ginkgo-leaf",
@@ -611,8 +622,10 @@ export const keepsakeDefinitions: KeepsakeDefinition[] = [
   },
 ];
 
+// The original atlas is exactly 8×8. Later collections have independent icons.
+export const allKeepsakes = [...keepsakeDefinitions, ...campusKeepsakes, ...traitKeepsakes];
 export const keepsakeById = Object.fromEntries(
-  keepsakeDefinitions.map((keepsake) => [keepsake.id, keepsake]),
+  allKeepsakes.map((keepsake) => [keepsake.id, keepsake]),
 ) as Record<string, KeepsakeDefinition>;
 
 export function displayKeepsake(
@@ -628,7 +641,7 @@ export function newlyUnlockedKeepsakes(
   context: KeepsakeContext,
   owned: Record<string, KeepsakeRecord>,
 ) {
-  return keepsakeDefinitions.filter(
+  return allKeepsakes.filter(
     (keepsake) => !owned[keepsake.id] && keepsake.unlock(context),
   );
 }

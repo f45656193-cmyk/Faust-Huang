@@ -228,8 +228,9 @@ test("provincial exams and mocks use 160 raw points plus a displayed rate", asyn
   assert.match(page, /blendRealQuestionScore/);
   assert.doesNotMatch(page, /fraction \* 8/);
   assert.doesNotMatch(page, /fraction \* 5/);
-  const { TEXTBOOK_MASTERY_CEILING } = await import("../app/textbook-learning.ts");
-  assert.equal(TEXTBOOK_MASTERY_CEILING, 82);
+  const { advanceTextbookCourse } = await import("../app/textbook-learning.ts");
+  assert.ok(advanceTextbookCourse(82, 10) > 82);
+  assert.ok(advanceTextbookCourse(90, 10) > 90);
   assert.match(page, /weightedModuleProgress\(loadedBookStudy, "module1"\)/);
 });
 

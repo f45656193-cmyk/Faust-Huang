@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import ts from "typescript";
 
 /** Compile a disposable test copy; never add test exports to the shipped page. */
-export function loadGameEngine(legacy = false) {
+export function loadGameEngine(legacy = false, configurePage = (source) => source) {
   const workRoot = path.resolve("work");
   fs.mkdirSync(workRoot, { recursive: true });
   const prefix = `engine-test-${legacy ? "baseline" : "current"}-`;
@@ -27,11 +27,15 @@ export function loadGameEngine(legacy = false) {
     if (legacy && entry === "page.tsx") {
       source = source
         .replace("(0.964 * examCondition(san, mindset, mental) / examCondition(65, mindset))", "(0.86 + san * 0.0016)")
-        .replace("(0.964 * examCondition(stats.san, stats.mindset, stats.mental) / examCondition(65, stats.mindset))", "(0.86 + stats.san * 0.0016)")
-        .replace("(0.9675 * examCondition(stats.san, stats.mindset, stats.mental) / examCondition(65, stats.mindset))", "(0.87 + stats.san * 0.0015)")
-        .replace("* examCondition(stats.san, stats.mindset, stats.mental) / examCondition(72, stats.mindset)", "");
+        .replace("(0.964 * examCondition(stats.san, stats.mindset, stats.mental) / examCondition(65, stats.mindset))", "(0.86 + stats.san * 0.0016)");
+    }
+    if (legacy && entry === "national-performance.ts") {
+      source = source
+        .replace("(0.9675 * examCondition(san, mindset, mental) / examCondition(65, mindset))", "(0.87 + san * 0.0015)")
+        .replace("examCondition(san, mindset, mental) / examCondition(72, mindset)", "1");
     }
     if (entry === "page.tsx") {
+      source = configurePage(source);
       const tree = ts.createSourceFile(entry, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
       let finalizer;
       const visit = (node) => {

@@ -1,5 +1,5 @@
-import type { GameEvent, Rival } from "./game-data";
-import { defaultRelationship, normalizeRelationship, type RelationshipCandidate, type RelationshipStoryContext } from "./relationship-content.ts";
+import type { GameEffect, GameEvent, Rival } from "./game-data";
+import { acceptsConfession, defaultRelationship, normalizeRelationship, type DeepRelationship, type RelationshipCandidate, type RelationshipStoryContext } from "./relationship-content.ts";
 
 export const externalRelationshipProfiles = {
   "rival-he": { key: "playful", impression: "开口前常先笑一下，接话快，也敢说有些玩笑接不住。" },
@@ -116,6 +116,114 @@ const scenes: Record<ExternalId, Record<Exclude<Chapter, "visit">, Scene> & { vi
 
 function chapterId(id: string, chapter: Chapter) { return `bondstory-${id}-external-${chapter}`; }
 
+type FriendChapter = "timetable" | "table" | "desk" | "record" | "sound" | "print";
+type FriendScene = {
+  owner: ExternalId;
+  order: number;
+  title: string;
+  body: string[];
+  choices: [kind: "honest" | "practical", key: string, title: string, result: string, effects: GameEffect][];
+};
+const friendScenes: Record<FriendChapter, FriendScene> = {
+  timetable: {
+    owner: "rival-he", order: 1, title: "空出来的四十分钟",
+    body: [
+      "晚上，{NPC}把你拉进一个叫「拼桌」的群。五个人，两所高中，群文件头一份是张表，横着是星期几，竖着是谁几点能出校门，几点以前得回去。",
+      "你把两份课表对了对，居然有四十分钟全员有空。{NPC}改了群名：「还得扣掉坐车」。",
+      "有人问，干吗非得一块儿吃饭？好几分钟没动静。后来蹦出一条：「想听听别的学校的人骂他们学校。」",
+    ],
+    choices: [
+      ["practical", "bus", "查查两校中间的车站", "你把公交线路图截给大家，拿红笔往中间画。两条线在桥上交了个叉，车站一个在桥南，一个在桥北。{NPC}提议，到时候大伙儿在桥上碰头，各自带饭，省下排队的工夫。群里开始接龙，第一位带筷子。", { social: 0.6, san: -0.5 }],
+      ["honest", "desks", "「坐自个儿桌上骂也行」", "你拍了张桌子腿的照片。底下垫了本校历，日子一天没过，先让你磨掉了一个月。{NPC}发来一张更绝的，桌子底下垫的是上学期发的《爱护公物倡议书》。管理员连夜开了个群相册，名字就叫爱护公物。", { san: 1, peerFavor: 0.5 }],
+    ],
+  },
+  table: {
+    owner: "rival-he", order: 2, title: "五双筷子",
+    body: [
+      "两边的放行条总算批在了同一个周日。你带着饭盒赶到桥上，远远看见{NPC}靠着栏杆，手里捏着一双筷子。再一看，身旁那三个人手里也有。",
+      "「接龙都只看头一行是吧？」",
+      "你把饭盒打开。底下躺着一双筷子。五个人在桥上笑得蹲了下去，路过的大爷还凑过来看，问河里捞着什么了。",
+    ],
+    choices: [
+      ["honest", "complain", "「说好来骂学校的，谁先？」", "先骂的是你们学校的澡堂。隔壁学校听到一半，齐声问，你们居然还有澡堂？{NPC}笑着笑着，抬腕一看表，端起饭盒就跑。你追着把落在栏杆上的盒盖塞过去，两个人各往桥的一头跑，嘴里还嚼着饭。", { san: 1.5, peerFavor: 0.5 }],
+      ["practical", "swap", "拿一双换隔壁学校的", "你挑了双筷子头带校徽的，{NPC}把你的拿去，试着夹了颗花生米，嫌滑。回到教室，你把换来的那双插在笔筒里。前桌转身看见陌生的校名，吓了一跳，压着嗓子问你什么时候办的转学。", { social: 0.8, peerFavor: 0.8 }],
+    ],
+  },
+  desk: {
+    owner: "rival-he", order: 2, title: "给桌子拍证件照",
+    body: [
+      "「拼桌」群里凑齐了五张课桌照。{NPC}说要把照片印出来，摊在一块儿，好歹让桌子们见一面。你交的那张歪得厉害，让人退回来重拍。",
+      "赶上学校清点财产，班主任也叫你给桌子拍照，坏了的要报修。你往桌上一趴，正好看见前两届刻在桌沿上的一行字：下周一定放假。",
+    ],
+    choices: [
+      ["honest", "holiday", "把那行字发到群里", "「哪一届的预言家？」{NPC}问。你在下面摸到个年份。群里一个人算了算，说那届人下礼拜好像确实放了假，整整两个月。你问怎么这么清楚。「这是我哥的字。」", { san: 1, peerFavor: 0.5 }],
+      ["practical", "repair", "拍正面，顺便把松了的螺丝报上去", "维修师傅拎着钳子进班，把你攒了半年的草稿纸全请出了抽屉。群里那张拼好的照片也到了。五张桌子挤成一长排，只有你这张刚收拾过，干净得像今天有人请假。", { mindset: 0.5, san: 0.5 }],
+    ],
+  },
+  record: {
+    owner: "rival-gu", order: 1, title: "照片背面的声音",
+    body: [
+      "{NPC}又发来河边那条路。这回多了条七秒钟的语音。你把耳机音量开到最大，只听见嚓，嚓，嚓。听了第三遍，才辨出是有人在给车轮打气。",
+      "「我一直以为你拍的那座桥特别安静。」",
+      "你笑了。桥下有家修锅的，有人卖鸭脖，四点半一过，小学门口能同时响起几十只电动车的警报。你那张照片偏偏拍得跟明信片似的。",
+    ],
+    choices: [
+      ["honest", "sound", "找一段以前拍的视频，把声音截出来", "挑来挑去，截了一段最吵的。{NPC}隔了好久才问，中间那声「王八蛋」是骂谁的。你把视频倒回去，仔细一看，一个小男孩蹲在摊子边上，指着盆里的小乌龟，问他爸王八蛋长什么样。", { peerFavor: 1, san: 0.5 }],
+      ["practical", "print", "在旧照片上把声音写出来", "你把「嘀嘀嘀」沿着车道一溜排过去，最大的几个字留给卖鸭脖的。发完才发现写反了，摊子在桥那头。{NPC}把图转了半圈，问要不要互相出几张这样的题，拿掉声音，猜是哪条街。", { reasoning: 0.4, peerFavor: 0.8 }],
+    ],
+  },
+  sound: {
+    owner: "rival-gu", order: 2, title: "第四秒",
+    body: [
+      "你和{NPC}攒了十几段各自城里的声音，都没往街拍群里发。周末收到个音频文件，名字叫「四点半」。开头是你那座桥下的小学放学，接着自行车铃一响，人就到了几百里外的河堤。",
+      "你戴上耳机，又听了一遍。第四秒，有人在笑。你从来没在录音里听见自己笑成这样。",
+    ],
+    choices: [
+      ["honest", "keep", "「这声留着，别发群里」", "「嗯，文件就你一份，我这儿一份。」过了一会儿，{NPC}把剪坏的那版也发来了。里头你一直在笑，河边的打气筒响了足足两分钟。你躲在被窝里听，笑得又跟第四秒一模一样。", { san: 1.2, peerFavor: 0.8 }],
+      ["practical", "cut", "「能把我的声音剪掉吗？」", "新文件很快传来。原来你笑的那一小截，换成了两下清脆的敲击声。你问是什么。{NPC}拍了张照片，两根筷子，一只豁口的碗。旁边还摆着四个杯子，挨个试过。", { mindset: 0.5, peerFavor: 1 }],
+    ],
+  },
+  print: {
+    owner: "rival-gu", order: 2, title: "这条街你走过几遍",
+    body: [
+      "{NPC}给你出最后一道认街的题。照片裁得只剩一扇卷帘门，门上歪歪扭扭写了个「布」。你想起上回那张河堤照，一口咬定旁边是家修车铺。",
+      "对面给你发来一张对勾。隔了一会儿又问：「你有没有觉得很怪？你连铺子旁边卖什么都知道，我连你校服什么颜色都常记错。」",
+    ],
+    choices: [
+      ["honest", "sleeve", "拍张袖口给对方出题", "「灰的。」你把袖子卷起来，拍了张里子。「蓝的？」你又翻出刚入学的照片。{NPC}终于看明白了。「你能不能把袖子洗一洗？」你决定把这轮比分算成零比零。", { san: 1, peerFavor: 0.8 }],
+      ["practical", "map", "凭记忆画一张河边的地图", "你画了二十来分钟。{NPC}接过去，拿红笔添了条小巷，就在修车铺背后。「我每天抄这条路上学。」你问怎么从来没拍过。「这条街上全是被子，晴天得弯着腰走。」", { reasoning: 0.5, peerFavor: 0.8, san: -0.5 }],
+    ],
+  },
+};
+
+function friendId(id: string, chapter: FriendChapter) {
+  return `bondstory-${id}-external-friend-${chapter}`;
+}
+
+function friendEvent(chapter: FriendChapter, name: string | undefined, week: number): GameEvent {
+  const scene = friendScenes[chapter];
+  const id = scene.owner;
+  const fill = (line: string) => name ? line.replaceAll("{NPC}", name) : line;
+  return {
+    id: friendId(id, chapter), phase: "weekly", label: id === "rival-he" ? "外校朋友 · 拼桌群" : "外省朋友 · 街拍群",
+    title: scene.title, body: scene.body.map(fill), textVariables: name ? { NPC: name } : undefined,
+    trigger: { earliestWeek: week, latestWeek: week }, visualNovel: true, concealConsequences: true,
+    archive: { category: "人物关系", group: id === "rival-he" ? "外校朋友" : "外省朋友",
+      clusterKey: `friends-${id}-${scene.order}`, variantKey: chapter, variantLabel: scene.title, order: scene.order,
+      timingNote: scene.order === 1 ? "成为朋友后仍有来往" : "延续上回的选择，至少隔三周" },
+    choices: scene.choices.map(([tone, key, title, result, effects]) => ({
+      id: `rel-${tone}-external-friend-${key}-${id}`, title, result: fill(result), preview: "",
+      effects: { ...effects, tags: [`外校友谊:${id}:${key}`] },
+    })),
+  };
+}
+
+export function externalFriendshipDeveloperEvents(candidates: RelationshipCandidate[]) {
+  const present = new Set(candidates.map(({ rival }) => rival.id));
+  return (Object.keys(friendScenes) as FriendChapter[]).filter(key => present.has(friendScenes[key].owner))
+    .map(key => friendEvent(key, undefined, 1));
+}
+
 function makeEvent(candidate: RelationshipCandidate, chapter: Chapter, week: number, romantic: boolean): GameEvent {
   const { id, name, scope } = candidate.rival;
   const scene = scenes[id as ExternalId][chapter]!;
@@ -152,8 +260,71 @@ type Context = Pick<RelationshipStoryContext, "week" | "playerGender" | "seed" |
   social: number;
   familySupport: number;
   pocketMoney: number;
+  canGoOut?: boolean;
   roll: (key: string) => number;
 };
+
+const refusal = {
+  "rival-he": "「我以为你要问我，那家面馆是不是我家开的。」{NPC}笑了一下，见你没笑，慢慢把攥在手里的小票抻平了。「对不起。我挺喜欢找你出来玩的，谈恋爱的话，我没往那儿想过。」车来了。你上了车，隔着玻璃还看得见那张被风吹得直抖的小票。坐过两站才想起，这趟车不到你家。",
+  "rival-gu": "「我说在等你打电话，是真的。」{NPC}停了好一会儿。「可你刚才一说交往，我就想，万一哪天我特别想见你呢？我连周日晚上能不能拿到手机都不知道。」你问，那就是不愿意了？听筒里很轻地嗯了一声。你们照旧互道晚安。挂断以后，手机上跳出下周九点的提醒，你点开了，半天找不到取消重复的地方。",
+};
+
+function rejectedAnswer(candidate: RelationshipCandidate, week: number): GameEvent {
+  const { id, name } = candidate.rival;
+  const event = makeEvent(candidate, "answer", week, true);
+  // Do not expose the roll in the invitation, in its wording, or in the
+  // other branch. The fact that a refusal occurred belongs to the choice.
+  return {
+    ...event,
+    archive: { ...event.archive, clusterKey: "confession-" + id, variantKey: "answer-rejected",
+      variantLabel: "说清心意 · 对方不愿交往" },
+    choices: event.choices.map(choice => choice.id !== "rel-date-external-" + id ? choice : {
+      ...choice, id: "rel-rejected-external-" + id,
+      result: refusal[id as ExternalId].replaceAll("{NPC}", name),
+      effects: { san: -3, mindset: -1, tags: [...(choice.effects.tags ?? []), `关系:${id}:表白失败`] },
+    }),
+  };
+}
+
+function forEditor(candidate: RelationshipCandidate) {
+  return { ...candidate, rival: { ...candidate.rival, name: "{NPC}" } };
+}
+
+export function externalRejectionDeveloperEvents(candidates: RelationshipCandidate[]) {
+  return candidates.filter(({ rival }) => externalRelationshipProfile(rival.id))
+    .map(candidate => rejectedAnswer(forEditor(candidate), 1));
+}
+
+function friendFollowUp(ctx: Context, candidate: RelationshipCandidate, relation: DeepRelationship) {
+  const { id, name } = candidate.rival;
+  const seen = (key: string) => ctx.resolvedEvents.includes(key);
+  const recent = ctx.week - relation.lastMeaningfulWeek;
+  if (!seen(chapterId(id, "talk")) || relation.meaningfulInteractions < 4 || relation.trust < 10 ||
+      relation.estrangement >= 45 || recent < 0 || recent > 3) return null;
+  const first = id === "rival-he" ? "timetable" : "record";
+  const completed = seen(friendId(id, first));
+  const prior = completed ? friendId(id, first)
+    : chapterId(id, seen(chapterId(id, "answer")) ? "answer" : "talk");
+  const since = ctx.storyTags.find(tag => tag.startsWith("event-week:" + prior + ":"));
+  const previous = Number(since?.split(":").at(-1));
+  if (!Number.isInteger(previous) || ctx.week - previous < 3 || relation.lastMeaningfulWeek <= previous) return null;
+  if (!completed) return friendEvent(first, name, ctx.week);
+
+  // The two follow-ups are alternatives. Once a branch has played, another
+  // weekend with different leave arrangements cannot replay the other one.
+  const chose = (key: string) => ctx.storyTags.includes(`外校友谊:${id}:${key}`);
+  if (id === "rival-he") {
+    if (seen(friendId(id, "table")) || seen(friendId(id, "desk"))) return null;
+    if (chose("desks")) return friendEvent("desk", name, ctx.week);
+    if (!chose("bus")) return null;
+    const bothFree = ctx.canGoOut === true && ctx.familySupport >= 25 && ctx.roll(id + ":friend-release") < 0.55;
+    if (bothFree) return friendEvent("table", name, ctx.week);
+    return ctx.week - previous >= 6 ? friendEvent("desk", name, ctx.week) : null;
+  }
+  if (seen(friendId(id, "sound")) || seen(friendId(id, "print"))) return null;
+  if (chose("sound")) return friendEvent("sound", name, ctx.week);
+  return chose("print") ? friendEvent("print", name, ctx.week) : null;
+}
 
 export function nextExternalRelationshipEvent(ctx: Context): GameEvent | null {
   const hasPartner = Object.values(ctx.relationships).some((other) => other.route === "dating");
@@ -161,6 +332,8 @@ export function nextExternalRelationshipEvent(ctx: Context): GameEvent | null {
     const { id, scope } = candidate.rival;
     if (!externalRelationshipProfile(id)) continue;
     const relation = normalizeRelationship(ctx.relationships[id] ?? defaultRelationship(ctx.seed, id), ctx.seed, id);
+    if (relation.route === "strained" || relation.route === "broken-up" || relation.friendshipBoundary) continue;
+    if (relation.route === "dating" && candidate.gender === ctx.playerGender) continue;
     const seen = (chapter: Chapter) => ctx.resolvedEvents.includes(chapterId(id, chapter));
     const fledgedAt = (chapter: Chapter) => ctx.storyTags
       .filter((tag) => tag.startsWith(`event-week:${chapterId(id, chapter)}:`))
@@ -170,18 +343,26 @@ export function nextExternalRelationshipEvent(ctx: Context): GameEvent | null {
       return occurred !== undefined && ctx.week - occurred >= minimum;
     };
     const longDistance = scope === "national";
+    const canMeet = longDistance || ctx.canGoOut !== false;
     const canRomance = !hasPartner && candidate.gender !== ctx.playerGender;
-    if (!seen("meet") && ctx.week >= (longDistance ? 26 : 19) && ctx.social >= (longDistance ? 48 : 44) &&
+    const inTouch = ctx.storyTags.includes(externalContactTag(id));
+    if (canMeet && !inTouch && !seen("meet") && ctx.week >= (longDistance ? 26 : 19) && ctx.social >= (longDistance ? 48 : 44) &&
       ctx.roll(`${id}:meet`) < 0.36) return makeEvent(candidate, "meet", ctx.week, canRomance);
-    if (!ctx.storyTags.includes(externalContactTag(id))) continue;
-    if (!seen("talk") && gap("meet", 3) && relation.meaningfulInteractions >= 2 &&
+    if (!inTouch) continue;
+    if (relation.route === "friend") {
+      const story = friendFollowUp(ctx, candidate, relation);
+      if (story) return story;
+      continue;
+    }
+    if (canMeet && !seen("talk") && gap("meet", 3) && relation.meaningfulInteractions >= 2 &&
       ctx.week - relation.lastMeaningfulWeek <= 4) return makeEvent(candidate, "talk", ctx.week, canRomance);
-    if (canRomance && relation.route === "crush" && !seen("answer") && gap("talk", 3) &&
+    if (canMeet && canRomance && relation.route === "crush" && !seen("answer") && gap("talk", 3) &&
       relation.meaningfulInteractions >= 4 && relation.trust >= 12 && ctx.week - relation.lastMeaningfulWeek <= 3)
-      return makeEvent(candidate, "answer", ctx.week, true);
-    if (relation.route === "dating" && !seen("day") && gap("answer", 3) && ctx.week - relation.lastMeaningfulWeek <= 4)
+      return acceptsConfession(ctx, candidate, relation)
+        ? makeEvent(candidate, "answer", ctx.week, true) : rejectedAnswer(candidate, ctx.week);
+    if (canMeet && relation.route === "dating" && !seen("day") && gap("answer", 3) && ctx.week - relation.lastMeaningfulWeek <= 4)
       return makeEvent(candidate, "day", ctx.week, true);
-    if (longDistance && relation.route === "dating" && !seen("visit") && gap("day", 3) &&
+    if (longDistance && ctx.canGoOut !== false && relation.route === "dating" && !seen("visit") && gap("day", 3) &&
       ctx.storyTags.includes(`外省见面计划:${id}`) && ctx.pocketMoney >= 80 && ctx.familySupport >= 45 &&
       ctx.week - relation.lastMeaningfulWeek <= 3 && ctx.roll(`${id}:visit`) < 0.35)
       return makeEvent(candidate, "visit", ctx.week, true);
@@ -194,5 +375,5 @@ export function nextExternalRelationshipEvent(ctx: Context): GameEvent | null {
 export function externalRelationshipDeveloperEvents(candidates: RelationshipCandidate[]) {
   return candidates.filter(({ rival }) => externalRelationshipProfile(rival.id))
     .flatMap((candidate) => chapters.filter((chapter) => chapter !== "visit" || candidate.rival.scope === "national")
-      .map((chapter) => makeEvent(candidate, chapter, 1, true)));
+      .map((chapter) => makeEvent(forEditor(candidate), chapter, 1, true)));
 }

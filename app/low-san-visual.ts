@@ -6,7 +6,7 @@ function visibleTextFields(root: HTMLElement) {
   const groups = new Map<string, TextField[]>();
   for (const field of root.querySelectorAll("body *")) {
     if (!(field instanceof HTMLElement || field instanceof SVGElement) ||
-        field.closest("script,style,template,noscript,[hidden]")) continue;
+        field.closest("script,style,template,noscript,[hidden],.visual-settings,.open-visuals")) continue;
     const hasText = [...field.childNodes].some((node) => node.nodeType === 3 && node.textContent?.trim());
     const textInput = field.matches("input:not([type=hidden],[type=checkbox],[type=radio],[type=range]),textarea,select");
     if (!hasText && !textInput) continue;
@@ -17,6 +17,7 @@ function visibleTextFields(root: HTMLElement) {
     if (style.visibility !== "visible" || style.opacity === "0") continue;
     const group = field.closest("button,a,input,textarea,select") ? "controls"
       : field.closest(".week-review-san,.week-review-changes,.moment-effects,.assessment-summary,.assessment-card") ? "recap"
+      : field.closest(".event-result-effects,.journal-moment-effects") ? "recap"
         : field.closest("article,.event-card,.visual-novel-result,.future-epilogue") ? "story"
         : field.closest("header,aside,nav") ? "edge" : "screen";
     const list = groups.get(group);

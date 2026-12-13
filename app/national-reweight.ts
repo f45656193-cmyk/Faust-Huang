@@ -40,7 +40,11 @@ const distribution = (values: number[]) => {
 export function reweightNationalAttempt<T extends RankingSnapshot>(original: T, theoryRaw: number): T {
   if (theoryRaw === original.theoryRaw) return original;
   const field = original.competitorField;
-  const competitorTheory = field?.map((entry) => entry.theoryRaw) ?? original.competitorTheory ?? [];
+  if (field?.length) {
+    return { ...original, ...rankNationalField(field, theoryRaw, original.experimentScores, original.namedResults),
+      rankingApproximate: false };
+  }
+  const competitorTheory = original.competitorTheory ?? [];
   const theoryDistribution = competitorTheory.length ? distribution([...competitorTheory, theoryRaw]) : null;
   const theoryT = theoryDistribution
     ? round1(50 + (theoryRaw - theoryDistribution.mean) / theoryDistribution.sd * 10)
@@ -48,63 +52,76 @@ export function reweightNationalAttempt<T extends RankingSnapshot>(original: T, 
   const theoryRank = competitorTheory.length ? rankAgainst(competitorTheory, theoryRaw) : original.theoryRank;
   const qualifiedForExperiment = theoryRank <= NATIONAL_EXPERIMENT_CUTOFF;
 
-  if (!field?.length) {
-    // Pending exams from old saves lack paired experimental marks. Keep those
-    // marks rather than inventing a boundary competitor's experiment result.
-    const finalScore = round1(theoryT * 0.3 + original.experimentT * 0.7);
-    const finalRank = qualifiedForExperiment && original.competitorFinal?.length
-      ? rankAgainst(original.competitorFinal, finalScore) : theoryRank;
-    return {
-      ...original, theoryRaw, theoryT, theoryRank, qualifiedForExperiment, finalScore, finalRank,
-      medal: nationalMedalForRank(finalRank), rankingApproximate: true,
-      namedResults: original.namedResults.map((result) => {
-        const rivalTheoryRank = competitorTheory.length
-          ? rankAgainst(competitorTheory, result.theoryRaw) + Number(theoryRaw > result.theoryRaw)
-          : result.theoryRank + Number(theoryRaw > result.theoryRaw) - Number(original.theoryRaw > result.theoryRaw);
-        const rivalQualified = rivalTheoryRank <= NATIONAL_EXPERIMENT_CUTOFF;
-        return { ...result, theoryRank: rivalTheoryRank, qualifiedForExperiment: rivalQualified,
-          finalRank: rivalQualified ? result.finalRank : rivalTheoryRank,
-          experimentRaw: rivalQualified ? result.experimentRaw : undefined,
-          medal: nationalMedalForRank(rivalQualified ? result.finalRank : rivalTheoryRank),
-        };
-      }),
-    } as T;
-  }
-
-  // The existing score model gives the player precedence over equal raw marks.
-  // Within the opponent field, retain generation index as a stable tie-break.
-  const sorted = [...field].sort((a, b) => b.theoryRaw - a.theoryRaw || a.index - b.index);
-  const qualified = sorted.slice(0, NATIONAL_EXPERIMENT_CUTOFF - Number(qualifiedForExperiment));
-  const competitorExperiment = qualified.map((entry) => entry.experimentRaw);
-  const experimentRaw = original.experimentScores.reduce((sum, item) => sum + item.score, 0) / Math.max(1, original.experimentScores.length);
-  const experimentDistribution = distribution([...competitorExperiment, experimentRaw]);
-  const experimentT = round1(50 + (experimentRaw - experimentDistribution.mean) / experimentDistribution.sd * 10);
-  const finalScore = round1(theoryT * 0.3 + experimentT * 0.7);
-  const competitorFinal = qualified.map((entry) =>
-    (50 + (entry.theoryRaw - theoryDistribution!.mean) / theoryDistribution!.sd * 10) * 0.3 +
-    (50 + (entry.experimentRaw - experimentDistribution.mean) / experimentDistribution.sd * 10) * 0.7);
-  const finalRank = qualifiedForExperiment ? rankAgainst(competitorFinal, finalScore) : theoryRank;
-  const namedResults = original.namedResults.map((result) => {
-    const position = sorted.findIndex((entry) => entry.rivalId === result.rivalId);
-    if (position < 0) {
-      const rank = rankAgainst(competitorTheory, result.theoryRaw) + Number(theoryRaw > result.theoryRaw);
-      return { ...result, theoryRank: rank, qualifiedForExperiment: false,
-        finalRank: rank, experimentRaw: undefined, medal: nationalMedalForRank(rank) };
-    }
-    const entry = sorted[position];
-    const rank = position + 1 + Number(theoryRaw >= entry.theoryRaw);
-    const qualifiedIndex = qualified.findIndex((item) => item.index === entry.index);
-    const rivalQualified = qualifiedIndex >= 0;
-    const rivalFinalRank = rivalQualified
-      ? rankAgainst(competitorFinal, competitorFinal[qualifiedIndex]) + Number(qualifiedForExperiment && finalScore > competitorFinal[qualifiedIndex])
-      : rank;
-    return { ...result, theoryRank: rank, qualifiedForExperiment: rivalQualified,
-      experimentRaw: rivalQualified ? entry.experimentRaw : undefined,
-      finalRank: rivalFinalRank, medal: nationalMedalForRank(rivalFinalRank) };
-  });
-  return { ...original, theoryRaw, theoryT, theoryRank, qualifiedForExperiment, experimentT, finalScore,
-    finalRank, competitorFinal, namedResults, medal: nationalMedalForRank(finalRank),
-    experimentRank: qualifiedForExperiment ? rankAgainst(competitorExperiment, experimentRaw) : undefined,
-    rankingApproximate: false,
+  // Pending exams from old saves lack paired experimental marks. Keep those
+  // marks rather than inventing a boundary competitor's experiment result.
+  const finalScore = round1(theoryT * 0.3 + original.experimentT * 0.7);
+  const finalRank = qualifiedForExperiment && original.competitorFinal?.length
+    ? rankAgainst(original.competitorFinal, finalScore) : theoryRank;
+  return {
+    ...original, theoryRaw, theoryT, theoryRank, qualifiedForExperiment, finalScore, finalRank,
+    medal: nationalMedalForRank(finalRank), rankingApproximate: true,
+    namedResults: original.namedResults.map((result) => {
+      const rivalTheoryRank = competitorTheory.length
+        ? rankAgainst(competitorTheory, result.theoryRaw) + Number(theoryRaw > result.theoryRaw)
+        : result.theoryRank + Number(theoryRaw > result.theoryRaw) - Number(original.theoryRaw > result.theoryRaw);
+      const rivalQualified = rivalTheoryRank <= NATIONAL_EXPERIMENT_CUTOFF;
+      return { ...result, theoryRank: rivalTheoryRank, qualifiedForExperiment: rivalQualified,
+        finalRank: rivalQualified ? result.finalRank : rivalTheoryRank,
+        experimentRaw: rivalQualified ? result.experimentRaw : undefined,
+        medal: nationalMedalForRank(rivalQualified ? result.finalRank : rivalTheoryRank),
+      };
+    }),
   } as T;
+}
+
+type NamedEntrant = { rivalId: string; theoryRaw: number };
+
+/** Initial scoring and real-question adjustments must use the same field.
+ * A player's potential lab marks stay available for a later regrade, but only
+ * actual finalists contribute to lab statistics. Sort ties once for all seats. */
+export function rankNationalField<T extends NamedEntrant>(
+  field: NationalFieldEntry[], theoryRaw: number, experimentScores: { score: number }[], named: T[],
+  labAbsent = false,
+) {
+  const sorted = [...field].sort((a, b) => b.theoryRaw - a.theoryRaw || a.index - b.index);
+  const competitorTheory = sorted.map(entry => entry.theoryRaw);
+  const theoryRank = rankAgainst(competitorTheory, theoryRaw);
+  const qualifiedForExperiment = theoryRank <= NATIONAL_EXPERIMENT_CUTOFF;
+  // Qualification has already been announced. An absence does not retrospectively
+  // invite the next candidate or enter a made-up zero into the distribution.
+  const satLab = qualifiedForExperiment && !labAbsent;
+  const qualified = sorted.slice(0, NATIONAL_EXPERIMENT_CUTOFF - Number(qualifiedForExperiment));
+  const labs = qualified.map(entry => entry.experimentRaw);
+  const experimentRaw = experimentScores.reduce((sum, item) => sum + item.score, 0) / Math.max(1, experimentScores.length);
+  const theory = distribution([...competitorTheory, theoryRaw]);
+  const lab = distribution(satLab ? [...labs, experimentRaw] : labs);
+  const standardize = (value: number, sample: typeof theory) => 50 + (value - sample.mean) / sample.sd * 10;
+  const combined = (paper: number, practical: number) =>
+    standardize(paper, theory) * 0.3 + standardize(practical, lab) * 0.7;
+  const competitorFinal = qualified.map(entry => combined(entry.theoryRaw, entry.experimentRaw));
+  const playerTotal = combined(theoryRaw, experimentRaw);
+  const finalRank = labAbsent ? null : qualifiedForExperiment ? rankAgainst(competitorFinal, playerTotal) : theoryRank;
+  const places = competitorFinal.map((score, position) => ({ score, position }))
+    .sort((a, b) => b.score - a.score || a.position - b.position);
+  const finalPlaces = new Map(places.map(({ score, position }, i) =>
+    [position, i + 1 + Number(satLab && playerTotal >= score)]));
+  const positions = new Map(sorted.map((entry, i) => [entry.rivalId, i]));
+  const namedResults = named.map(result => {
+    const position = positions.get(result.rivalId);
+    const entry = position === undefined ? undefined : sorted[position];
+    const rank = position === undefined ? rankAgainst(competitorTheory, result.theoryRaw) + Number(theoryRaw >= result.theoryRaw)
+      : position + 1 + Number(theoryRaw >= sorted[position].theoryRaw);
+    const place = position === undefined ? undefined : finalPlaces.get(position);
+    return { ...result, theoryRank: rank, qualifiedForExperiment: place !== undefined,
+      experimentRaw: place !== undefined ? entry?.experimentRaw : undefined,
+      finalRank: place ?? rank, medal: nationalMedalForRank(place ?? rank) };
+  });
+  return {
+    theoryRaw, theoryRank, theoryT: round1(standardize(theoryRaw, theory)), competitorTheory, qualifiedForExperiment,
+    experimentT: satLab ? round1(standardize(experimentRaw, lab)) : 0,
+    experimentRank: satLab ? rankAgainst(labs, experimentRaw) : undefined,
+    finalScore: satLab ? round1(playerTotal) : 0,
+    finalRank, competitorFinal, namedResults,
+    medal: finalRank === null ? "未参评" as const : nationalMedalForRank(finalRank),
+  };
 }

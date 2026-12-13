@@ -1,13 +1,29 @@
-export const TEXTBOOK_MASTERY_CEILING = 82;
-const ORDINARY_STUDY_TARGET = 80;
+// Accumulated practice required to sustain a level. The logarithmic term
+// diverges only at 100. A specialist can always trade time for another gain.
+// Expressing work cumulatively keeps one long session equivalent to several
+// shorter sessions of equal effective effort (spacing is handled separately).
+type Subject = "course" | "lab" | "supplement";
+function workload(level: number, subject: Subject) {
+  const depth = -Math.log1p(-level / 100);
+  if (subject === "lab") return 1.3 * level + 10 * depth + 7 * (level / 70) ** 19;
+  if (subject === "supplement") return 0.64 * level + 36 * depth + 8 * (level / 67) ** 15;
+  return 94 * depth + 54 * (level / 70) ** 11;
+}
 
-/** Smoothly spend the remaining room to grow; leave legacy progress and special rewards intact. */
+export function advanceMastery(level: number, effort: number, subject: Subject) {
+  if (!(effort > 0) || level >= 100) return level;
+  const target = workload(level, subject) + effort;
+  let low = level, high = 100;
+  for (let i = 0; i < 40; i++) {
+    const mid = (low + high) / 2;
+    if (workload(mid, subject) <= target) low = mid;
+    else high = mid;
+  }
+  return low;
+}
+
 export function advanceTextbookCourse(course: number, effort: number) {
-  const remaining = Math.max(0, ORDINARY_STUDY_TARGET - course);
-  const depth = Math.min(1, Math.max(0, course / ORDINARY_STUDY_TARGET));
-  // Foundational chapters give early returns; depth still depends on repeated study.
-  const rate = 0.0135 + 0.010 * depth ** 3;
-  return course - remaining * Math.expm1(-Math.max(0, effort) * rate);
+  return advanceMastery(course, effort, "course");
 }
 
 export function textbookRecallGain(base: number, idleWeeks: number, notes: number, isRecall: boolean) {

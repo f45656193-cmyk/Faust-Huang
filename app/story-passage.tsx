@@ -45,11 +45,11 @@ function TypewriterPassage({ lines }: { lines: PassageLine[] }) {
   }, [running, duration]);
 
   const heading = lines[0]?.as === "h2" ? endsByLine[0].length : 0;
-  let remaining = running ? storyVisibleCharacters(characters, heading, progress) : characters;
+  const visible = running ? storyVisibleCharacters(characters, heading, progress) : characters;
   return lines.map(({ text, className, as: Element = "p" }, index) => {
     const ends = endsByLine[index];
-    const count = Math.min(remaining, ends.length);
-    remaining -= count;
+    const offset = endsByLine.slice(0, index).reduce((sum, line) => sum + line.length, 0);
+    const count = Math.min(Math.max(0, visible - offset), ends.length);
     const visibleEnd = count === 0 ? 0 : ends[count - 1];
     return (
       <Element key={index} className={className}>

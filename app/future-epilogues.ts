@@ -1,3 +1,8 @@
+import { campusStoryEpilogue } from "./campus-stories.ts";
+import { challengeEpilogue } from "./challenge-start.ts";
+import { realTraitMemory } from "./real-trait-stories.ts";
+import { strayMemory } from "./stray-stories.ts";
+
 export type FutureRelationship = {
   name: string;
   route: "dating" | "friend" | "broken-up" | "strained" | "crush";
@@ -5,6 +10,8 @@ export type FutureRelationship = {
   trust: number;
   conflict: number;
   personalityKey?: "reserved" | "warm" | "competitive" | "playful" | "curious";
+  friendshipBoundary?: "civil" | "closed";
+  reunionScene?: FutureRelationship["personalityKey"] | "province" | "national";
   reunionUsed?: boolean;
   forcedBreakup?: boolean;
   secretContact?: boolean;
@@ -388,6 +395,43 @@ function relationshipParagraph(input: FutureEpilogueInput) {
   return null;
 }
 
+function reunionMemory(input: FutureEpilogueInput) {
+  const person = input.relationships?.find(p => p.route === "strained" && p.friendshipBoundary && p.reunionScene);
+  if (!person?.friendshipBoundary || !person.reunionScene) return;
+  const { name } = person;
+  const scenes = {
+    reserved: {
+      civil: `有一年重读那本小说，你也疑心弟弟根本没走丢。翻到末页，也没找着当年在读书会上用来反驳人家的那句话。倒记得${name}跟你同时举了手，你俩客气了半天，都说让后面那位先讲。后面那位在挠头。`,
+      closed: `新图书馆的还书口里铺了绒布。有回你投进一本厚书，没听见响，赶紧伸手去摸，叫管理员笑了一通。回去的路上你才想起，跟${name}在楼梯上说完最后那几句话，楼下一本接一本，响了好久。`,
+    },
+    warm: {
+      civil: `难得凑齐一桌人吃饭，${name}拿筷子敲了敲醋碟：「咱们以前拿什么盛这个来着？」有人说塑料袋，有人说纸杯。你把打包盒的盖子揭下来，倒了浅浅一层醋。对面有人赶紧把袖子挽了起来。`,
+      closed: `你在食堂吃了两年饺子，一直嫌醋太淡。后来有人在你面前拧开一瓶山西陈醋，你闻了一下就认出来了。那天${name}换桌以后，从你脚边一直洒到隔壁去的，就是这个味儿。`,
+    },
+    competitive: {
+      civil: `周三打球的那拨人攒了个局。有人带来一对新拍，拆到一半，${name}忽然问你：「九平那球，你到底瞄了没有？」你说蒙的。好几个人一起嚷起来。原来当年为了你这一板，他们还赌过一顿早饭。`,
+      closed: `有人拉你去打双打，问你习惯站哪边。你脱口说右边。换过几轮，对面那人忍不住问：「你站左边顺手得多，干吗非得往右去？」你也觉得怪。想了半天，才想起${name}推你的那半步。`,
+    },
+    playful: {
+      civil: `那出戏的录像传进群里，演男主角的头一个跳出来，求大家把他下跪那段剪了。${name}回了句「行」，还真剪了，单剪下来九秒钟。你在公交车上点开，隔着耳机又听见自己在幕后拼死憋的那声笑。`,
+      closed: `搬家清衣柜，校裤的裤脚翻出来一小片金纸。你把它捻在指头上，想起跟${name}躲在幕布后头打雷的那晚。台上那个人演的是谁，为什么要哭，你全忘了。倒还会学他那句「你走啊」，尾音打两个弯。`,
+    },
+    curious: {
+      civil: `母校要翻修，群里有人贴了张楼梯的照片。${name}拿红笔在图上挨级标了数，你用蓝笔补了个零。十分钟后，四个人又吵起来了。最底下那块跟地砖一个颜色的，到底算不算一级？`,
+      closed: `收拾旧卷子，你试着把一张对折，再对折。折到第四下，中缝就鼓了起来。你当年光顾着等${name}把话说完，竟没留意那张卷子是怎么折的，收在手心里，四个角齐得像裁过一样。`,
+    },
+    province: {
+      civil: `旧书市搬进了体育馆。两所学校的人约着逛了一圈，出来一对书单，你和${name}各买了一本下册。摊主不肯退，同行的同学出了个主意，把两本摊开摆在地上，写了张纸条：「高价求购上册」。`,
+      closed: `有本书的头一句你一直背得出。那年在旧书摊前，${name}说完不想再见你，你蹲下来读，余光里看得见一双双鞋走过去。等到敢抬头了，你还在读第一行。后来再没碰见过那本书。`,
+    },
+    national: {
+      civil: `群相册搬了家，第一张还是那串车钥匙。新进群的小孩问，东西找着主人没？你翻了半天旧消息，正要给他看当年的投票，${name}已经在群里发了张新照片。门卫大爷换了辆电动车，钥匙还挂在老地方。`,
+      closed: `翻到街拍群那期合照，你才看见校门口那辆小推车给印成了卖烤红薯的。照片上「烤肠」两个字比图注还大。那晚${name}说以后别联系了，你回了个好，接着坐在桌前，认认真真校了十来分钟的稿。`,
+    },
+  };
+  return scenes[person.reunionScene]?.[person.friendshipBoundary];
+}
+
 function fantasyParagraph(input: FutureEpilogueInput) {
   if (!input.fantasyJoined) return null;
   if (input.abnormal) {
@@ -519,8 +563,20 @@ export function buildFutureEpilogue(input: FutureEpilogueInput): FutureEpilogue 
   const relation = relationshipParagraph(input);
   const fantasy = fantasyParagraph(input);
   if (relation) paragraphs.push(relation);
+  const reunion = reunionMemory(input);
+  if (reunion) paragraphs.push(reunion);
   if (fantasy) paragraphs.push(fantasy);
   paragraphs.push(...lifeMemoryParagraphs(input));
+  paragraphs.push(...campusStoryEpilogue(input.lifeTags));
+  const commute = strayMemory(input.lifeTags ?? []) || realTraitMemory(input.lifeTags ?? []) || challengeEpilogue(input.lifeTags ?? []);
+  if (commute) paragraphs.push(commute);
+  if (input.lifeTags?.includes("预订光荣榜")) {
+    paragraphs.push("后来有人把母校的新大门拍给你看。你把照片放大，往左挪，挪到头也没找到当年订好位置的那块宣传栏。拍照的人问你找什么。你说，花坛。");
+  } else if (input.lifeTags?.includes("一起下楼买饼")) {
+    paragraphs.push("同桌有回打电话，报了一串数，你问这回是名次还是饭卡余额。电话那头笑了好久，说你倒是记点有用的，这是快递取件码。");
+  } else if (input.lifeTags?.includes("揭下半个姓")) {
+    paragraphs.push("学弟后来给你发来一张照片。两排旧名字贴在竞赛教室的门背后，你那个姓歪得很。他说胶带换过几回了，照旧样贴的。");
+  }
   const laterStudy = laterStudyParagraph(input);
   if (laterStudy) paragraphs.push(laterStudy);
   const international = internationalParagraph(input);

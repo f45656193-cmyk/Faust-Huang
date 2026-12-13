@@ -1,4 +1,5 @@
 import type { GameEvent, Rival } from "./game-data.ts";
+import { afterConfessionEvent, refusalReplies } from "./after-confession.ts";
 
 export type PlayerGender = "male" | "female";
 export type CharacterGender = "male" | "female";
@@ -37,6 +38,8 @@ export type DeepRelationship = {
   careDebt: number;
   conflict: number;
   route: RelationshipRoute;
+  /** A refusal to resume private contact persists even when the event leaves sharedMemories. */
+  friendshipBoundary?: "civil" | "closed";
   lastInteractionWeek: number;
   breakupCount: number;
   reunionUsed: boolean;
@@ -129,7 +132,27 @@ export function normalizeRelationship(
   };
 }
 
+export function restoreRelationship(value: Partial<DeepRelationship> | undefined, seed: string,
+  rivalId: string, romantic: boolean, week: number): DeepRelationship {
+  const relation = normalizeRelationship(value, seed, rivalId);
+  const oldFriend = `rel-honest-external-talk-friend-${rivalId}`;
+  if (relation.route === "neutral" && relation.sharedMemories.includes(oldFriend) &&
+      week - relation.lastMeaningfulWeek < 16 && !relation.sharedMemories.includes("external-friend-resolved")) {
+    relation.route = "friend";
+    relation.sharedMemories = [...relation.sharedMemories, "external-friend-resolved"].slice(-12);
+  }
+  if (!romantic && (relation.route === "crush" || relation.route === "dating")) {
+    relation.route = "friend";
+    relation.secretContact = false;
+    relation.secretContactSinceWeek = 0;
+  }
+  if (relation.route === "neutral" || relation.route === "friend") relation.romance = 0;
+  return relation;
+}
+
 export function relationshipRouteLabel(relation: DeepRelationship) {
+  if (relation.friendshipBoundary === "closed") return "不再联系";
+  if (relation.friendshipBoundary === "civil") return "点头之交";
   if (relation.route === "dating") {
     if (relation.secretContact) return relation.forcedBreakup ? "藕断丝连 · 未公开" : "地下恋情 · 未公开";
     if (relation.breakupCount > 0) return relation.conflict >= 45 ? "复合后的恋人 · 关系紧张" : "复合后的恋人";
@@ -1075,13 +1098,6 @@ const crushChoiceResults: Record<
   }
 };
 
-const confessionRejectionResults: Record<RelationshipCandidate["personalityKey"], string> = {
-  reserved: "你把喜欢发出去，等了很久，{NPC}才回自己看见了。TA没有接着答应，只说想过，眼下并不想开始恋爱。你原先准备了几种接话，真听到这一句，都没用上。对方问你是不是想先停一会儿，你答是，聊天便没有勉强继续。手机收起以后，你仍忍不住看过几次，那句回答却不会因此变化。明天再见怎样开口还没想好，今晚先不用假装自己立刻就能照旧。",
-  warm: "你把喜欢讲清，{NPC}过了一阵才答，自己很在意这段相处，却没有准备和你开始恋爱。TA没有用以后也许让你接着等，也没要你立刻说没关系。你承认有些失落，对方回听见了，问今晚是不是先到这里。你点头，心里仍有不少话，却不想靠多讲几句把答案谈成另一个。最后互道晚安比平时慢，收起手机时，你没有删那些旧消息，也没有再追问一次。",
-  competitive: "你说喜欢，{NPC}先认真确认，随后告诉你，自己并不想开始这段恋爱。你下意识问是不是现在成绩不够好，对方说和那个无关，也不用再比一次。你看着输入框，终于把准备补的下一句擦掉。TA没有嘲笑，仍答应以后有事可以联系，你却没法马上接回平时的语气，便说今晚想先停。手机放下以后有点难受，至少刚才那句不必变成一份继续证明自己的任务。",
-  playful: "你认真把喜欢说完，{NPC}没有像平时那样接一个笑话。过了一会儿，TA说听明白了，但自己不想开始恋爱，刚才那些玩笑若让你误会，也想把它讲清。你承认确实有过期待，对方便没再笑着说这有什么。聊天停得有点生硬，你们都不太会收尾，最后还是各自说了晚安。手机暗下以后，你还想起几次开心的碰面，可今晚不能拿那些替对方改掉已经给出的回答。",
-  curious: "你答这份在意里有喜欢，{NPC}听完，说自己的想法并不相同。你本来还想问从哪一次开始理解不一样，打了几行，又发现今晚问得再细也只是很难接受那个答案。对方没有催你恢复普通聊天，你便承认想先缓一缓。TA回可以，话题就停在这里。原先那些共同聊过的东西没有消失，你也没有立刻想通，只把手机放远一点，今晚先不反复翻着寻找另一种解释。",
-};
 
 function personalizeCrushMainline(
   event: GameEvent,
@@ -1092,15 +1108,20 @@ function personalizeCrushMainline(
   const fillName = (value: string) => value.replaceAll("{NPC}", name);
   const titles = crushChoiceTitles[chapter][candidate.personalityKey];
   const results = crushChoiceResults[chapter][candidate.personalityKey];
+  const declined = chapter !== "rain" && event.choices[0].id.startsWith("rel-rejected-");
   return {
     ...event,
+    ...(declined ? { archive: {
+      category: "人物关系", group: "表白之后", clusterKey: chapter + "-refusal",
+      variantKey: "refused",
+    } } : {}),
     title: fillName(crushChapterTitles[chapter][candidate.personalityKey]),
     body: [fillName(crushChapterOpenings[chapter][candidate.personalityKey])],
     choices: event.choices.map((choice, index) => ({
       ...choice,
       title: titles[index] ?? choice.title,
-      result: fillName(chapter === "confession" && choice.id.startsWith("rel-rejected-")
-        ? confessionRejectionResults[candidate.personalityKey]
+      result: fillName(declined && index === 0
+        ? refusalReplies[chapter][candidate.personalityKey]
         : results[index] ?? choice.result),
     })),
   } satisfies GameEvent;
@@ -1414,7 +1435,37 @@ function hiddenChoice(
   return { id, title, preview: "", result, effects };
 }
 
-function chooseLead(ctx: RelationshipStoryContext) {
+// Reaching the confession scene says something about the player. The other
+// person's inclination persists; recent contact and this particular day vary.
+export function acceptsConfession(
+  ctx: Pick<RelationshipStoryContext, "seed" | "week" | "storyTags">,
+  candidate: RelationshipCandidate,
+  relation: DeepRelationship,
+) {
+  const { id } = candidate.rival;
+  const draw = (key: string) => (hashSeed(`${ctx.seed}:${id}:${key}`) % 10000) / 10000;
+  const familiarity = Math.tanh((relation.familiarity - 8) / 24);
+  const trust = Math.tanh((relation.trust - 20) / 32);
+  const silence = relation.lastMeaningfulWeek ? Math.max(0, ctx.week - relation.lastMeaningfulWeek - 3) : 0;
+  const friction = relation.conflict / 24 + relation.estrangement / 48 + relation.careDebt / 9;
+  const comfort = Math.tanh((relation.security - 16) / 32);
+  const balance = Math.tanh((relation.reciprocity - 50) / 24);
+  const personal = {
+    reserved: .38 * trust + .25 * comfort,
+    warm: .38 * balance + .22 * trust,
+    competitive: .34 * balance + .24 * familiarity,
+    playful: .4 * familiarity + .17 * comfort,
+    curious: .32 * trust + .24 * familiarity,
+  }[candidate.personalityKey];
+  const readiness = .23 + 2.5 * (draw("feelings") - .5)
+    + .48 * Math.tanh((relation.bond - 36) / 30)
+    + .32 * Math.tanh((relation.romance - 22) / 25)
+    + .4 * trust + .25 * comfort + .24 * balance + personal
+    - friction - .11 * silence - (candidate.rival.scope === "national" ? .18 : 0);
+  return draw(`${ctx.week}:reply`) < 1 / (1 + Math.exp(-readiness));
+}
+
+function orderedCandidates(ctx: RelationshipStoryContext) {
   return ctx.candidates
     .filter(({ rival }) =>
       rival.scope === "school-peer" &&
@@ -1424,7 +1475,7 @@ function chooseLead(ctx: RelationshipStoryContext) {
       const ra = normalizeRelationship(ctx.relationships[a.rival.id], ctx.seed, a.rival.id);
       const rb = normalizeRelationship(ctx.relationships[b.rival.id], ctx.seed, b.rival.id);
       return rb.bond + rb.trust * 0.5 + rb.romance - (ra.bond + ra.trust * 0.5 + ra.romance);
-    })[0];
+    });
 }
 
 function hasProvincialListAfterWait(ctx: RelationshipStoryContext, rivalId: string) {
@@ -1452,12 +1503,44 @@ export function nextRelationshipStoryEvent(
   ctx: RelationshipStoryContext,
 ): GameEvent | null {
   if (ctx.week < 6) return null;
-  const candidate = chooseLead(ctx);
-  if (!candidate) return null;
+  for (const candidate of orderedCandidates(ctx)) {
+    const scene = storyForCandidate(ctx, candidate);
+    if (scene) return scene;
+  }
+  return null;
+}
+
+type RomanceContext = Pick<RelationshipStoryContext, "playerGender" | "relationships">;
+
+export function canPursueRomance(ctx: RomanceContext, candidate: RelationshipCandidate) {
+  return candidate.gender !== ctx.playerGender && !Object.entries(ctx.relationships)
+    .some(([id, other]) => id !== candidate.rival.id && other.route === "dating");
+}
+
+// Only unplayed scenes go through this filter. Never rewrite the player's log.
+export function restoreRelationshipEvent(event: GameEvent, candidate: RelationshipCandidate, ctx: RomanceContext) {
+  const prefix = `bondstory-${candidate.rival.id}-`;
+  if (!event.id.startsWith(prefix)) return event;
+  const relation = ctx.relationships[candidate.rival.id];
+  if (relation?.friendshipBoundary) return null;
+  if (canPursueRomance(ctx, candidate)) return event;
+  const chapter = event.id.slice(prefix.length);
+  if (chapter === "turn" || chapter === "external-talk") {
+    const choices = event.choices.filter(choice => !choice.id.startsWith("relationship-crush-"));
+    return choices.length ? { ...event, choices } : null;
+  }
+  if (/^(rain|confession|after-exam-answer|ordinary-date|campus-day|external-(answer|day|visit|silence))$/.test(chapter) ||
+    (relation?.route === "crush" || relation?.route === "dating") && /^(daily-|personality-)/.test(chapter) ||
+    event.choices.some(choice => /^rel-(date|wait|heart|rejected|breakup|forced-breakup)-/.test(choice.id))) return null;
+  return event;
+}
+
+function storyForCandidate(ctx: RelationshipStoryContext, candidate: RelationshipCandidate, editorialAnswer?: boolean): GameEvent | null {
   const { rival } = candidate;
   const relation = normalizeRelationship(ctx.relationships[rival.id], ctx.seed, rival.id);
-  const hasOtherPartner = Object.entries(ctx.relationships)
-    .some(([id, other]) => id !== rival.id && other.route === "dating");
+  if (relation.route === "strained" || relation.route === "broken-up") return null;
+  const romantic = canPursueRomance(ctx, candidate);
+  if ((relation.route === "crush" || relation.route === "dating") && !romantic) return null;
   const latestDailyWeek = ctx.storyTags
     .filter((tag) => tag.startsWith("关系日常:发生周:"))
     .map((tag) => Number(tag.split(":").at(-1)))
@@ -1528,7 +1611,6 @@ export function nextRelationshipStoryEvent(
   }
 
   if (relation.bond >= 28 && relation.trust >= 14 && relation.route === "neutral" && !seen("turn")) {
-    const oppositeGender = candidate.gender !== ctx.playerGender && !hasOtherPartner;
     return personalizeCommonMainline({
       ...base,
       id: `bondstory-${rival.id}-turn`,
@@ -1537,7 +1619,7 @@ export function nextRelationshipStoryEvent(
       body: [],
       choices: [
         hiddenChoice(`relationship-friend-${rival.id}`, "约定无论谁先退赛，都继续做朋友", `你们都没有说“永远”之类听上去过重的话，只认真约了下周末去校外吃一碗面。${rival.name}把时间写进日历时，还特意备注“禁止带题”。那一刻你忽然觉得轻松：即使下一张名单把两个人分开，这段关系也不必随着竞赛资格一起失效。第一次，见面的理由和任何分数都无关。`, { peerFavor: 3, san: 1.5, tags: [`${rival.id}-好友路线`, `${rival.id}-关系定型`] }),
-        ...(oppositeGender
+        ...(romantic
           ? [hiddenChoice(`relationship-crush-${rival.id}`, "试着聊一些从未对队友说过的事", `你从“以后想去哪里”绕到小时候最怕的事，又讲起那些从没对队友承认过的嫉妒和不甘。${rival.name}没有急着评价，只在你停下来时讲了一个同样不体面的秘密。谈话结束得很晚；回家后你已经记不清彼此给过什么建议，却反复想起对方沉默片刻后仍然选择看向你的那一眼。`, { mindset: 1, san: 0.5, tags: [`${rival.id}-朦胧好感`, `${rival.id}-关系定型`] })]
           : []),
         hiddenChoice(`relationship-rivalry-${rival.id}`, "约定下一次模考必须分出胜负", `你伸出手，要求下一次模考谁也不许用“状态不好”给自己留退路。${rival.name}没有握手，只把你的名字写在新计划表最上方，又在旁边重重画了一道线。从此每一次公布成绩，你们都会先寻找对方的位置；那份说不清的在意被改写成一场有期限的胜负，也因此变得更锋利。`, { reasoning: 0.7, san: -1, tags: [`${rival.id}-宿敌路线`, `${rival.id}-关系定型`] }),
@@ -1565,10 +1647,8 @@ export function nextRelationshipStoryEvent(
     }, candidate, "rain");
   }
 
-  if (relation.route === "crush" && !hasOtherPartner && relation.romance >= 24 && relation.trust >= 20 && relation.bond >= 40 && !seen("confession")) {
-    const baseChance = relation.bond * 0.45 + relation.trust * 0.7 + relation.romance * 0.8 - relation.conflict * 0.5;
-    const goodTiming = ctx.week % 26 > 3 && ctx.week % 26 < 22;
-    const directSuccess = baseChance + (goodTiming ? 8 : -5) + (hashSeed(`${ctx.seed}-${rival.id}-confess`) % 17) >= 58;
+  if (relation.route === "crush" && relation.romance >= 24 && relation.trust >= 20 && relation.bond >= 40 && !seen("confession")) {
+    const directSuccess = editorialAnswer ?? acceptsConfession(ctx, candidate, relation);
     return personalizeCrushMainline({
       ...base,
       id: `bondstory-${rival.id}-confession`,
@@ -1596,7 +1676,6 @@ export function nextRelationshipStoryEvent(
 
   if (
     relation.route === "crush" &&
-    !hasOtherPartner &&
     seen("confession") &&
     ctx.storyTags.includes(`关系:${rival.id}:等待赛后`) &&
     hasProvincialListAfterWait(ctx, rival.id) &&
@@ -1613,7 +1692,11 @@ export function nextRelationshipStoryEvent(
         "推迟没有替你作出决定，只替这场对话保存到了今天。",
       ],
       choices: [
-        hiddenChoice(`rel-date-${rival.id}`, "告诉TA，自己的答案没有改变", `你把名单公布前不敢说完的话重新讲了一遍。${rival.name}先确认你不是因为晋级的兴奋或落选的失落才作决定，才伸手接过你一直攥着的笔。没有烟花，也没有谁许诺以后一定顺利；你们只把关系说清楚，并约定下一场考试、下一座城市和任何一张名单，都不能替其中一个人决定是否留下。`, { san: 2, mindset: 1, peerFavor: 2, tags: [`关系:${rival.id}:赛后正式恋爱`] }),
+        !(editorialAnswer ?? acceptsConfession(ctx, candidate, relation))
+          ? hiddenChoice(`rel-rejected-later-${rival.id}`, "告诉TA，自己的答案没有改变", "", {
+              san: -3, mindset: -1, tags: [`关系:${rival.id}:表白失败`],
+            })
+          : hiddenChoice(`rel-date-${rival.id}`, "告诉TA，自己的答案没有改变", `你把名单公布前不敢说完的话重新讲了一遍。${rival.name}先确认你不是因为晋级的兴奋或落选的失落才作决定，才伸手接过你一直攥着的笔。没有烟花，也没有谁许诺以后一定顺利；你们只把关系说清楚，并约定下一场考试、下一座城市和任何一张名单，都不能替其中一个人决定是否留下。`, { san: 2, mindset: 1, peerFavor: 2, tags: [`关系:${rival.id}:赛后正式恋爱`] }),
         hiddenChoice(`relationship-friend-${rival.id}`, "承认在意，但选择把这段关系留作挚友", `你承认等待期间确实期待过另一种结局，但也发现自己更想保住无需猜测的并肩。${rival.name}安静听完，问你是否需要暂时少见面；你们最后决定照常吃那顿约好的饭，只不再借玩笑试探答案。遗憾没有立刻消失，可没有开始的恋爱被认真放下，已经存在的信任也被两个人共同留下。`, { san: -0.5, peerFavor: 1, tags: [`${rival.id}-好友路线`, `关系:${rival.id}:赛后成为挚友`] }),
         hiddenChoice(`rel-rejected-${rival.id}`, "说自己已经走向另一条路，不再继续等待", `你坦白这段等待改变了自己的心意，现在再答应只会把过去的期待冒充成今天的喜欢。${rival.name}没有追问是谁先改变，也没有要求你为当初的推迟道歉。你们在校门口分开，谁都没有立刻删除联系方式；只是下一次消息再亮起时，称呼和语气都已经回到普通队友的位置。被推迟的可能性，到这里才算真正结束。`, { san: -2, mindset: -0.5, tags: [`关系:${rival.id}:赛后错过`] }),
       ],
@@ -1801,6 +1884,7 @@ export function nextRelationshipStoryEvent(
 export function relationshipStoryDeveloperCatalog(
   ctx: Omit<RelationshipStoryContext, "week" | "candidates" | "relationships" | "resolvedEvents" | "storyTags" | "san">,
   candidate: RelationshipCandidate,
+  editorialAnswer = true,
 ): GameEvent[] {
   const id = candidate.rival.id;
   const eventId = (chapter: string) => `bondstory-${id}-${chapter}`;
@@ -1829,16 +1913,69 @@ export function relationshipStoryDeveloperCatalog(
     { week: 40, relation: { ...baseRelation, route: "friend", romance: 0 }, resolved: [...commonResolved, eventId("friend-vow")], san: 35 },
   ];
   return scenarios
-    .map((scenario) => nextRelationshipStoryEvent({
+    .map((scenario) => storyForCandidate({
       ...ctx,
+      playerGender: candidate.gender === "male" ? "female" : "male",
       week: scenario.week,
       candidates: [candidate],
       relationships: { [id]: scenario.relation },
       resolvedEvents: scenario.resolved,
       storyTags: scenario.tags ?? [],
       san: scenario.san ?? 70,
-    }))
+    }, candidate, editorialAnswer))
     .filter((event): event is GameEvent => Boolean(event));
+}
+
+// Whether someone wants to stay friends is a different question from whether
+// they wanted to date. Waiting for a different week doesn't reroll their answer.
+export function friendshipAfterRejection(seed: string, candidate: RelationshipCandidate,
+  relation: DeepRelationship): "friend" | "civil" | "closed" {
+  const trust = Math.tanh((relation.trust - 22) / 28);
+  const safety = Math.tanh((relation.security - 16) / 25);
+  const familiar = Math.tanh((relation.familiarity - 10) / 20);
+  const mutual = Math.tanh((relation.reciprocity - 50) / 22);
+  const strain = (relation.conflict - 12) / 24 + relation.estrangement / 42 + relation.careDebt / 10;
+  const [warmth, distance] = {
+    reserved: [-.45 + .72 * safety, .14 - .35 * trust],
+    warm: [.55 + .52 * mutual, -.32 + relation.careDebt / 12],
+    competitive: [-.12 + .46 * mutual, .32 + .28 * strain],
+    playful: [.34 + .58 * familiar, -.1 - .26 * safety],
+    curious: [.12 + .56 * trust, -.22 - .3 * familiar],
+  }[candidate.personalityKey];
+  const ease = .5 * trust + .38 * safety + .42 * familiar + .26 * mutual - strain;
+  const keep = Math.exp(.35 + warmth + ease);
+  const stop = Math.exp(-.85 + distance - .65 * ease);
+  const draw = hashSeed(`${seed}:${candidate.rival.id}:friendship-after-no`) / 2 ** 32;
+  const value = draw * (keep + 1 + stop);
+  return value < keep ? "friend" : value < keep + 1 ? "civil" : "closed";
+}
+
+export function nextRejectionMeeting(ctx: Pick<RelationshipStoryContext,
+  "seed" | "week" | "relationships" | "resolvedEvents" | "storyTags" | "candidates"> & {
+    onCampus: boolean; canGoOut: boolean;
+  }): GameEvent | null {
+  for (const candidate of ctx.candidates) {
+    const { id, scope } = candidate.rival;
+    if (scope === "school-peer" ? !ctx.onCampus : scope === "province" && !ctx.canGoOut) continue;
+    if (ctx.relationships[id]?.route !== "strained" || ctx.relationships[id].friendshipBoundary ||
+        ctx.resolvedEvents.includes(`bondstory-${id}-after-rejection`)) continue;
+    // A player choosing to walk away after the exam isn't an NPC refusing them.
+    const prefix = `tag-week:关系:${id}:表白失败:`;
+    const when = ctx.storyTags.find(tag => tag.startsWith(prefix));
+    if (!when) continue;
+    const gap = ctx.week - Number(when.slice(prefix.length));
+    if (gap < 3 || gap > 14 || !Number.isFinite(gap)) continue;
+    const recentlyMet = ctx.relationships[id].lastMeaningfulWeek > ctx.week - gap;
+    const chance = recentlyMet ? 62 : scope === "school-peer" ? 31 : 20;
+    // A higher-priority scene may use the week's only slot. Keep this opening
+    // for two more weeks, subject to today's location and the original expiry.
+    for (let delay = 0; delay <= 2 && gap - delay >= 3; delay++) {
+      const roll = hashSeed(`${ctx.seed}:reunion-after-no:${id}:${ctx.week - delay}`) % 100;
+      if (roll < chance)
+        return afterConfessionEvent(candidate, ctx.week, friendshipAfterRejection(ctx.seed, candidate, ctx.relationships[id]));
+    }
+  }
+  return null;
 }
 
 export function applyRelationshipChoice(
@@ -1846,18 +1983,29 @@ export function applyRelationshipChoice(
   choiceId: string,
   week: number,
 ) {
+  if (current.friendshipBoundary) return current;
+  const withdrawn = /^rel-(?:daily-(?:avoid|hurt)|avoid|dismiss|distance|pause|hide|rejected|civil|closed)-/.test(choiceId);
   const next = {
     ...current,
     sharedMemories: [...current.sharedMemories],
+    ...(withdrawn ? {} : {
     lastInteractionWeek: week,
     lastMeaningfulWeek: week,
     meaningfulInteractions: current.meaningfulInteractions + 1,
     familiarity: clamp(current.familiarity + 1.4),
     estrangement: clamp(current.estrangement - 2.4),
     careDebt: Math.max(0, current.careDebt - 1),
+    }),
   };
   if (!next.sharedMemories.includes(choiceId))
     next.sharedMemories = [...next.sharedMemories, choiceId].slice(-12);
+  if (choiceId.startsWith("rel-civil-") || choiceId.startsWith("rel-closed-")) {
+    next.friendshipBoundary = choiceId.startsWith("rel-civil-") ? "civil" : "closed";
+    next.route = "strained";
+    next.romance = 0;
+    next.bond = clamp(next.bond - (next.friendshipBoundary === "closed" ? 12 : 5));
+    return next;
+  }
   if (choiceId.startsWith("rel-daily-")) {
     const parts = choiceId.split("-");
     const tone = parts[2];
@@ -1948,7 +2096,8 @@ export function applyRelationshipChoice(
   if (positive) {
     next.bond = clamp(next.bond + 6);
     next.trust = clamp(next.trust + 5);
-    next.romance = clamp(next.romance + (next.route === "crush" ? 5 : 1));
+    if (next.route === "crush" || next.route === "dating")
+      next.romance = clamp(next.romance + (next.route === "crush" ? 5 : 1));
     next.conflict = clamp(next.conflict - 2);
     next.security = clamp(next.security + 2.5);
     next.reciprocity = clamp(next.reciprocity + 1.2);
@@ -1963,10 +2112,13 @@ export function applyRelationshipChoice(
     next.security = clamp(next.security - 3);
     next.estrangement = clamp(next.estrangement + 2);
   }
-  if (choiceId.startsWith("relationship-friend-")) {
+  const externalFriend = choiceId.startsWith("rel-honest-external-talk-friend-");
+  if (choiceId.startsWith("relationship-friend-") || externalFriend) {
     next.route = "friend";
-    next.bond = clamp(next.bond + 10);
-    next.trust = clamp(next.trust + 8);
+    // The legacy honest choice has already contributed +6 / +5 above.
+    next.bond = clamp(next.bond + (externalFriend ? 4 : 10));
+    next.trust = clamp(next.trust + (externalFriend ? 3 : 8));
+    if (externalFriend) next.sharedMemories = [...next.sharedMemories, "external-friend-resolved"].slice(-12);
     next.romance = 0;
   }
   if (choiceId.startsWith("relationship-crush-")) {
@@ -2039,6 +2191,14 @@ export function settleRelationshipWeek(
   week: number,
 ) {
   const next = { ...relation, sharedMemories: [...relation.sharedMemories] };
+  if (relation.friendshipBoundary) interacted = false;
+  if (interacted && relation.route === "strained") {
+    next.lastInteractionWeek = week;
+    next.lastMeaningfulWeek = week;
+    next.meaningfulInteractions++;
+    next.familiarity = clamp(next.familiarity + 0.5);
+    return next;
+  }
   if (interacted && relation.route === "neutral") {
     next.bond = clamp(next.bond + 2.8);
     next.trust = clamp(next.trust + 1.8);

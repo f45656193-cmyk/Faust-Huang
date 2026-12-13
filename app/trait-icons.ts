@@ -1,0 +1,111 @@
+import type { CSSProperties } from "react";
+import { icon } from "./shop-icons.ts";
+
+const moth = `
+  <path fill="#422d2a" d="M14 15V11H13V8H9V7H14V9H15V14H16V11H18V10H19V12H17V16H19V21H17V27H16V30H14V27H13V19H12V15Z"/>
+  <path fill="#4d3227" d="M15 18 10 10 5 6H2V14H3V18H5V21H4V28H6V31H10L15 24Z"/>
+  <path fill="#b9804d" d="M14 18 9 10 4 7H3V13H4V17H6V21H5V27H7V30H9L14 24Z"/>
+  <path fill="#e5b873" d="M4 9 9 12 13 18 10 20H7L4 14ZM6 22 12 21 11 25 8 29 6 27Z"/>
+  <path fill="#855035" d="M4 11 9 14 13 19 9 17H6ZM5 21 10 19H14V21H11L8 23ZM7 28 10 25 9 28Z"/>
+  <path fill="#ffdc93" d="M4 12H8V13H10V17H8V18H5V16H4ZM7 22H10V26H7Z"/>
+  <path fill="#593329" d="M5 13H8V14H9V17H6V16H5ZM7 23H10V25H7Z"/>
+  <path fill="#fff0c3" d="M6 14H8V15H6ZM8 23H9V24H8ZM15 17H17V18H15Z"/>
+  <path fill="#d69d57" d="M15 19H17V21H15ZM14 22H16V24H14ZM14 25H16V26H14Z"/>
+`;
+
+const traitIcons = new Map<number, CSSProperties>([
+  // A half-fare ticket with the corner torn off.
+  [70, icon(`
+    <path fill="#432437" d="M6 6 20 2 21 5H25V8H28L34 34 13 39Z"/>
+    <path fill="#b65567" d="M7 7 19 4 20 6H24V9H27L33 33 14 37Z"/>
+    <path fill="#f5a0a3" d="M7 7 19 4 20 6H24V9H26L31 32 14 36Z"/>
+    <path fill="#ffded0" d="M7 7 19 4V6L9 9 12 24H11ZM20 6H24V7H20ZM24 9H26V10H24Z"/>
+    <path fill="#be4c63" d="M11 10 22 7V9L11 12ZM14 31 29 28 30 31 15 34Z"/>
+    <path fill="#fff0ce" d="M11 13 25 10 28 23 14 26Z"/>
+    <path fill="#642940" d="M13 15 24 12 26 20 15 23Z"/>
+    <path fill="#ffefd3" d="M15 16H17V19H15ZM18 15H20V18H18ZM21 14H23V17H21Z"/>
+    <path fill="#bc4c61" d="M14 20 25 17V19L15 21Z"/>
+    <path fill="#472738" d="M15 21H18V24H15ZM22 19H25V22H22Z"/>
+    <path fill="#fff0cb" d="M16 22H17V23H16ZM23 20H24V21H23Z"/>
+    <path fill="#863349" d="M12 28h3v1h-3zm5-1h3v1h-3zm5-1h3v1h-3zm5-1h3v1h-3z"/>
+    <path fill="#ffddae" d="M16 32H19V33H16ZM21 31H24V32H21ZM26 30H28V31H26Z"/>
+  `)],
+  // A wing crossing the horizontal fold in the migration handout.
+  [71, icon(`
+    <path fill="#443133" d="M6 3 35 6 32 21 37 34 7 38 2 22Z"/>
+    <path fill="#b69066" d="M7 4 34 7 31 21 35 33 8 36 3 22Z"/>
+    <path fill="#fff1c9" d="M7 4 34 7 31 20 4 21Z"/>
+    <path fill="#ead2a3" d="M4 22 30 21 34 32 8 35Z"/>
+    <path fill="#93c3bb" d="M9 7 31 9 29 19 6 20Z"/>
+    <path fill="#e0efce" d="M9 10h4V9h3v2h-7zM25 16h3v-1h2v2h-5z"/>
+    <path fill="#6f6652" d="M8 27 15 26V27L8 28ZM22 25 29 24V25L22 26ZM9 30 20 29V30L9 31ZM22 29 31 27V28L22 30ZM10 33 25 31V32L10 34Z"/>
+    <path fill="#9f4d37" d="M27 31 31 30V32L27 33Z"/>
+    <path fill="#2e3638" d="M7 17 15 16 10 11H14L22 15 25 11H28L29 13H26L23 18 21 19 15 26H12L14 23H11L15 19H10Z"/>
+    <path fill="#835b40" d="M12 12 18 16H21L15 12ZM15 19H20L15 24 16 22H14Z"/>
+    <path fill="#fff2ce" d="M11 17H20L24 15 22 18H13ZM25 12H27V13H25Z"/>
+    <path fill="#ed8d3a" d="M28 12H31V13H28Z"/>
+    <path fill="#fffcdb" opacity=".65" d="M4 21 31 20V21L4 22Z"/>
+  `)],
+  // The geometry paper has become a wrapper for a steamed bun.
+  [72, icon(`
+    <path fill="#44312b" d="M3 13 18 17 36 10 34 24 38 27 23 37 4 31Z"/>
+    <path fill="#e6dcb7" d="M4 15 18 18 35 12 33 25 36 27 23 36 5 30Z"/>
+    <path fill="#828e83" d="M4 16 19 20 33 15 32 25 21 30 8 26Z"/>
+    <path fill="#56392b" d="M7 22V17H9V13H12V11H16V9H23V10H26V12H29V15H31V21H29V24H25V26H12V24H9V22Z"/>
+    <path fill="#d59959" d="M8 21V17H10V13H13V12H16V10H23V11H26V13H28V16H30V20H28V23H24V25H13V23H10V21Z"/>
+    <path fill="#ffdf9f" d="M9 21V17H10V14H12V13H14V11H23V12H26V14H28V20H26V22H23V23H14V22H11V21Z"/>
+    <path fill="#fffbdc" d="M10 19V16H12V14H14V12H18V11H22V12H24V14H26V18H24V20H20V21H13V20H11V19Z"/>
+    <path fill="#daaa69" d="M16 13H19V14H20V12H22V14H21V15H18V14H16ZM11 19H13V20H11Z"/>
+    <path fill="#fff8de" d="M5 21 24 26 35 23 36 27 23 35 5 30Z"/>
+    <path fill="#c7ac84" d="M5 22 23 27 23 29 5 23ZM23 28 36 24 36 27 23 35Z"/>
+    <path fill="#536675" fill-rule="evenodd" d="M8 23 19 30 8 29ZM9 25V28L15 29ZM10 27H12V29H11V28H10ZM26 28 33 25V26L26 29ZM26 31 31 28V29L26 32Z"/>
+    <path fill="#cc5036" d="M16 31H20V32H16Z"/>
+    <path fill="#c79d73" d="M13 9H11V6H12V4H14V7H13ZM22 7H20V4H19V2H21V4H22Z"/>
+  `)],
+  // An old yellow bookmark, a loop of red cord and blue pencil on the back.
+  [73, icon(`
+    <path fill="#432921" d="M7 10 21 7 29 34 23 33 19 38 14 37Z"/>
+    <path fill="#b57734" d="M8 11 20 8 28 33 22 32 18 36 15 36Z"/>
+    <path fill="#ffcc54" d="M8 11 20 8 26 32 22 31 17 35 15 35Z"/>
+    <path fill="#fff0a6" d="M8 11 19 9 10 13 15 34H14Z"/>
+    <path fill="#a95e2d" d="M12 13H17V16H12ZM13 18 20 16V17L13 19ZM16 31 24 29V30L16 32Z"/>
+    <path fill="#375381" d="M14 20 20 18V19L14 21ZM16 21 22 20V21L16 22ZM15 24 19 23V24L15 25ZM20 23 23 22V23L20 24ZM16 26 22 25V26L16 27ZM17 28 20 27V28L17 29Z"/>
+    <path fill="#732833" fill-rule="evenodd" d="M13 15V8H15V5H18V3H25V4H27V8H25L18 12 16 15ZM16 10 23 7V6H19L16 8ZM24 6H30V9H33V11H35V17H32V15H29V12H27V9H24Z"/>
+    <path fill="#d93837" d="M14 14V8H16V6H19V4H25V5H19V7H17V9H15V14ZM26 7H29V9H31V10H32V12H34V15H33L28 10H27V8H26Z"/>
+    <path fill="#ff986a" d="M17 6H19V7H17ZM21 4H24V5H21ZM30 10H31V11H30ZM32 12H33V14H32Z"/>
+  `)],
+  [74, icon(`
+    <g transform="translate(0 2)">${moth}</g>
+    <g transform="translate(40 -1) scale(-1 1)">${moth}</g>
+  `)],
+  // Crimped blue bottle cap with a sliver of silver in the water.
+  [75, icon(`
+    <path fill="#262b40" d="M16 2H24V4H29V6H32V9H35V13H37V17H38V24H36V28H34V31H31V34H28V36H23V38H16V36H12V34H9V32H6V29H4V25H2V16H4V12H6V9H9V6H12V4H16Z"/>
+    <path fill="#325986" d="M17 3H23V5H28V7H31V10H34V14H36V18H37V23H35V27H33V30H30V33H27V35H22V37H17V35H13V33H10V31H7V28H5V24H3V17H5V13H7V10H10V7H13V5H17Z"/>
+    <path fill="#80b8d4" d="M17 4H23V6H28V8H31V11H33V14H35V23H33V27H30V30H26V32H14V30H10V27H7V24H5V14H7V11H10V8H13V6H17Z"/>
+    <path fill="#193957" d="M14 8H26L32 14V24L26 30H14L8 24V14Z"/>
+    <path fill="#347d9f" d="M14 10H26L31 15V24L26 29H14L9 24V15Z"/>
+    <path fill="#62b2bc" d="M9 20 13 18 20 19 26 16H31V24L26 29H14L9 24Z"/>
+    <path fill="#bfede0" d="M10 21 18 23 24 21 28 21V22L19 25 12 24ZM14 13H16V15H14ZM26 24H28V26H26Z"/>
+    <path fill="#2f5b76" d="M11 20 15 16H21L26 18 30 15 29 19 30 23 25 21 18 23H14Z"/>
+    <path fill="#b6e3df" d="M12 20 16 17H22L26 19 29 17 28 19 29 22 26 20 18 22H14Z"/>
+    <path fill="#fff8e2" d="M12 20 16 17H22L18 18H16L14 20ZM16 21 24 19 19 21ZM26 14H28V16H26ZM13 7H17V8H13ZM19 5H22V6H19ZM9 10H11V12H9ZM6 15H7V19H6Z"/>
+    <path fill="#1a3147" d="M15 19H17V21H15ZM11 31H13V34H11ZM16 33H18V36H16ZM22 33H24V36H22ZM27 31H29V34H27ZM31 28H33V31H31Z"/>
+  `)],
+  // The word spans the tear; two pens, two hands.
+  [76, icon(`
+    <path fill="#3b3331" d="M2 11 19 6 23 11 35 8 38 30 23 34 19 31 6 35Z"/>
+    <path fill="#aea597" d="M3 12 19 7 22 12 34 9 37 29 23 33 19 30 7 34Z"/>
+    <path fill="#fff9dd" d="M3 12 18 8 17 13 21 16 16 20 20 24 16 27 18 29 7 32Z"/>
+    <path fill="#f4f6e9" d="M23 12 34 9 36 28 23 31 19 27 23 24 19 20 23 16 20 13Z"/>
+    <path fill="#96b7b9" d="M5 15 17 12V13L5 16ZM6 26 17 23V24L6 27ZM7 30 16 28V29L7 31ZM22 16 34 13V14L22 17ZM23 25 35 22V23L23 26ZM22 29 35 26V27L22 30Z"/>
+    <path fill="#376297" d="M7 17H8V20H10V17H11V24H10V21H8V24H7ZM12 23V17H13V16H16V17H17V23H16V20H13V23ZM13 17V19H16V17Z" fill-rule="evenodd"/>
+    <path fill="#323039" d="M23 16H25V21H28V22H23ZM29 15H34V16H31V18H34V19H31V21H29Z"/>
+    <path fill="#b18d69" d="M17 9 18 13 22 16 17 20 21 24 17 27 20 30 19 27 23 24 19 20 23 16 19 13 19 9Z"/>
+    <path fill="#ffffff" d="M4 12 12 10 5 14ZM26 12 33 10V12Z"/>
+  `)],
+]);
+
+export function traitIconStyle(index: number): CSSProperties | undefined {
+  return traitIcons.get(index);
+}

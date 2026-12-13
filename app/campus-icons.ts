@@ -1,0 +1,96 @@
+import type { CSSProperties } from "react";
+import { icon } from "./shop-icons.ts";
+
+const campusIcons = new Map<number, CSSProperties>([
+  // A punched lunch ticket with a steaming rice bowl stamped in the middle.
+  [64, icon(`
+    <path fill="#382725" d="M2 10 34 5V8H36V10H38V27H36V29H34V31L6 35V33H4V31H2V24H4V20H2Z"/>
+    <path fill="#a63b30" d="M3 11 33 6V9H35V11H37V26H35V28H33V30L7 34V32H5V30H3V25H5V19H3Z"/>
+    <path fill="#f67b45" d="M3 11 33 6V9H35V11H37V24L4 30V25H5V19H3Z"/>
+    <path fill="#ffbd72" d="M3 11 33 6V8L3 13ZM6 31 32 27V28L6 32Z"/>
+    <path fill="#ffe5a2" d="M6 14 25 11V26L6 29ZM30 12 35 11V14L30 15ZM30 23 35 22V24L30 25Z"/>
+    <path fill="#72342a" d="M27 8h1v3h-1zM27 13h1v3h-1zM27 18h1v3h-1zM27 23h1v3h-1zM27 28h1v2h-1z"/>
+    <path fill="#bc422b" d="M8 19H23V21H22V23H20V24H18V25H19V26H12V25H13V24H11V23H9V21H8ZM10 18H21V17H19V16H13V17H10Z"/>
+    <path fill="#da5433" d="M12 16V14H11V13H13V16ZM16 15V13H15V12H17V15ZM20 16V14H19V13H21V16Z"/>
+    <path fill="#ffe7a9" d="M11 21h4v1h-4z"/>
+    <path fill="#7c3431" d="M30 17 35 20V22L30 19ZM30 21 35 16V18L30 23Z"/>
+    <path fill="#fff0bd" d="M5 11H10V12H5ZM7 15H9V17H7Z"/>
+  `)],
+  // Brass five-jiao coin, showing the raised lotus side.
+  [65, icon(`
+    <path fill="#472e24" d="M14 3H26V4H29V6H32V8H34V11H36V14H37V26H36V29H34V32H32V34H29V36H26V37H14V36H11V34H8V32H6V29H4V26H3V14H4V11H6V8H8V6H11V4H14Z"/>
+    <path fill="#b36b30" d="M14 4H26L33 9 36 14V26L32 32 26 36H14L7 31 4 26V14L8 8Z"/>
+    <path fill="#ffd575" d="M14 4H26L32 8 35 14V24L31 30 25 34H14L7 29 4 24V14L8 8Z"/>
+    <path fill="#fff4b6" d="M5 14 9 8 14 5H24V6H15L10 9 6 15V21H5ZM30 28H32V30H30Z"/>
+    <path fill="#9f5926" d="M15 7H25L30 10 33 15V23L30 28 24 32H15L10 29 7 24V14L10 10Z"/>
+    <path fill="#edaa40" d="M15 9H25L30 12 32 16V23L28 28 24 31H15L10 27 8 23V15L11 11Z"/>
+    <path fill="#965226" d="M19 11H21L23 15 28 13V19H30L28 23 25 25H21V27H26V28H14V27H19V25H15L12 23 10 19H12V13L17 15Z"/>
+    <path fill="#ffec97" d="M20 11 22 16V19L20 22 18 19V16ZM13 14 17 17V20L19 22 15 20ZM27 14 23 17V20L21 22 25 20ZM11 19 19 23H15ZM29 19 21 23H25Z"/>
+    <path fill="#fffbc8" d="M19 14H20V19H19ZM14 16H15V18H14ZM14 22H16V23H14Z"/>
+    <path fill="#753d23" d="M10 32h1v2h-1zm4 2h1v2h-1zm4 1h1v1h-1zm4 0h1v1h-1zm4-1h1v2h-1zm4-2h1v2h-1z"/>
+  `)],
+  // A child's drawing: the digger's scoop hovers beside a tiny school desk.
+  [66, icon(`
+    <path fill="#382b27" d="M2 7 34 4 38 10 37 33 5 36Z"/>
+    <path fill="#d7ae79" d="M3 8 34 5 37 11 36 32 6 35Z"/>
+    <path fill="#fff1cb" d="M3 8 33 5 36 11 35 31 6 34Z"/>
+    <path fill="#b6d7cc" d="M6 11 32 8 34 26 7 29Z"/>
+    <path fill="#fff3cb" d="M8 14h2v-2h4v1h2v2H8z"/>
+    <path fill="#f67343" d="M28 11h4v4h-4z"/>
+    <path fill="#445f48" d="M7 28 34 25V28L8 31Z"/>
+    <path fill="#43302c" d="M7 22H10V16H17V19L21 11H24L28 20V23H23V21H25L22 16 19 23H21V28H9V27H7Z"/>
+    <path fill="#ef9c26" d="M8 22H11V17H16V22H17L22 12H23L27 20H26L23 14H22L18 23V24H8Z"/>
+    <path fill="#fff16e" d="M9 22H12V23H9ZM11 17H16V18H11ZM18 19 22 12H23L19 20Z"/>
+    <path fill="#405760" d="M12 18H15V21H12Z"/>
+    <path fill="#adc7bb" d="M12 18H15L12 21ZM10 25H12V27H10ZM14 25H16V27H14ZM18 25H20V27H18Z"/>
+    <path fill="#60382b" d="M26 23H35V25H34V30H32V27H29V30H27V25H26Z"/>
+    <path fill="#db803a" d="M26 23H35V24H26ZM28 25H33V26H28Z"/>
+    <path fill="#fff8e1" d="M28 22H33V23H28ZM5 9H8V10H5Z"/>
+    <path fill="#b68453" d="M32 5 36 10H31Z"/>
+  `)],
+  // Squared manuscript paper with a teacher's vermilion question mark.
+  [67, icon(`
+    <path fill="#392627" d="M6 4H32V6H34V36H32V38H6V36H4V6H6Z"/>
+    <path fill="#973e31" d="M6 5H32V7H33V35H31V37H6Z"/>
+    <path fill="#ca644a" d="M6 5H10V34H6Z"/>
+    <path fill="#d7aa7b" d="M10 6H32V35H10Z"/>
+    <path fill="#ffedc9" d="M10 5H32V33H10Z"/>
+    <path fill="#f0a676" d="M7 6H8V32H7ZM11 5H30V6H11Z"/>
+    <path fill="#d58872" d="M12 8H30V10H12ZM12 12H30V13H12ZM12 16H30V17H12ZM12 20H30V21H12ZM12 24H30V25H12ZM12 28H30V29H12Z"/>
+    <path fill="#dfab8f" d="M12 12h1v17h-1zm4 0h1v17h-1zm4 0h1v17h-1zm4 0h1v17h-1zm5 0h1v17h-1z"/>
+    <path fill="#a41f27" d="M13 15V12H15V10H18V9H25V10H28V12H30V18H28V20H25V22H23V25H19V20H21V18H24V16H25V14H24V13H19V14H18V16H13ZM19 27H23V31H19Z"/>
+    <path fill="#ee4436" d="M13 14V12H15V10H18V9H24V10H27V12H29V17H27V19H24V21H22V24H19V20H21V18H24V16H25V13H24V12H18V13H17V15H13ZM19 27H22V30H19Z"/>
+    <path fill="#ff9e68" d="M15 11H17V12H15ZM19 10H22V11H19ZM20 27H21V28H20Z"/>
+  `)],
+  // A blue copybook, with a stair drawn all the way to a crescent moon.
+  [68, icon(`
+    <path fill="#292834" d="M4 7 29 2 32 4 36 33 10 38 8 36Z"/>
+    <path fill="#4c6c94" d="M6 8 30 4 35 32 11 37Z"/>
+    <path fill="#ebdfbc" d="M9 7 30 5 34 31 11 35Z"/>
+    <path fill="#253c63" d="M5 8 29 3 34 29 9 34Z"/>
+    <path fill="#6799c3" d="M6 8 28 4 33 28 10 33Z"/>
+    <path fill="#b9dcd8" d="M10 8 28 5 32 27 14 31Z"/>
+    <path fill="#69a2bb" d="M11 12 28 9V10L11 13ZM12 16 29 13V14L12 17ZM13 20 30 17V18L13 21ZM14 24 31 21V22L14 25ZM15 28 32 25V26L15 29ZM14 8 15 8 19 29H18ZM21 7H22L26 28H25Z"/>
+    <path fill="#33557e" d="M6 8 9 7 13 32 10 33Z"/>
+    <path fill="#25436f" d="M13 11 27 8 30 24 17 27Z"/>
+    <path fill="#ffda6d" d="M21 11H24L22 13V15H24L26 14V16H25V17H21V16H19V13H20Z"/>
+    <path fill="#ffefad" d="M19 13H20V16H19ZM21 11H23V12H21ZM16 15H17V16H16ZM26 11H27V12H26Z"/>
+    <path fill="#d7edf0" d="M16 24H19V22H22V20H25V18H28V20H26V22H23V24H20V26H16Z"/>
+    <path fill="#de5942" d="M25 32 29 31 30 38 28 37 26 39Z"/>
+  `)],
+  // The torn edges still show through three strips of translucent tape.
+  [69, icon(`
+    <path fill="#40302a" d="M5 4H17V6H26V4H35V17H33V22H36V35H23V37H6V25H3V14H5Z"/>
+    <path fill="#d7b385" d="M6 5H16V7H27V5H34V16H32V23H35V34H22V36H7V24H4V15H6Z"/>
+    <path fill="#fff0ce" d="M6 5H16L19 10 15 14 19 18 11 21 5 19V16H6ZM18 7H27V5H34V16L27 14 22 18 17 14 21 10ZM5 20 11 22 19 19 16 26 20 34H7V24H5ZM21 19 27 15 32 17V23H34V33H21L18 26Z"/>
+    <path fill="#b9503b" d="M9 9H16V11H9ZM22 9H30V11H22ZM8 14H10V16H8ZM10 24H12V26H10ZM10 29H12V31H10Z"/>
+    <path fill="#6e6b61" d="M11 14H15V15H11ZM19 13H26V14H19ZM11 17H16V18H11ZM23 19H30V20H23ZM23 22H28V23H23ZM13 24H16V25H13ZM20 25H31V26H20ZM13 29H18V30H13ZM21 30H27V31H21Z"/>
+    <path fill="#735343" d="M16 6 20 10 16 14 20 18 27 14 32 16V17L27 15 21 19 18 26 22 35H20L16 26 19 19 11 22 5 20V19L11 21 18 18 15 14 18 10 16 8Z"/>
+    <path fill="#72b9ba" opacity=".62" d="M12 10 23 6 25 11 14 15ZM24 12 29 10 33 20 28 22ZM11 25 23 23 24 29 12 31Z"/>
+    <path fill="#f6ffef" opacity=".9" d="M13 10 22 7V8L13 11ZM25 12H27L30 20H29ZM12 25 22 24V25L12 26ZM14 29H17V30H14Z"/>
+  `)],
+]);
+
+export function campusIconStyle(index: number): CSSProperties | undefined {
+  return campusIcons.get(index);
+}

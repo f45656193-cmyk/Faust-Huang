@@ -1,5 +1,8 @@
 import type { CSSProperties } from "react";
 import { keepsakeAtlasDataUrl } from "./keepsake-atlas-data.ts";
+import { extraShopSpriteStyle } from "./shop-icons.ts";
+import { campusIconStyle } from "./campus-icons.ts";
+import { traitIconStyle } from "./trait-icons.ts";
 
 const atlasSize = 1254;
 const frameSize = 156;
@@ -8,6 +11,8 @@ const columnStarts = [0, 146, 301, 457, 608, 762, 918, 1074];
 const rowStarts = [0, 153, 304, 457, 604, 757, 913, 1070];
 
 export function itemSpriteStyle(atlasIndex: number): CSSProperties {
+  const standalone = campusIconStyle(atlasIndex) ?? traitIconStyle(atlasIndex);
+  if (standalone) return standalone;
   const left = columnStarts[atlasIndex % 8];
   const top = rowStarts[Math.floor(atlasIndex / 8)];
   const scale = (atlasSize / frameSize) * 100;
@@ -19,7 +24,8 @@ export function itemSpriteStyle(atlasIndex: number): CSSProperties {
   };
 }
 
-export function shopItemSpriteStyle(atlasIndex: number, customSpriteIndex?: number): CSSProperties {
+export function shopItemSpriteStyle(atlasIndex: number, customSpriteIndex?: number | string): CSSProperties {
+  if (typeof customSpriteIndex === "string") return extraShopSpriteStyle(customSpriteIndex) ?? itemSpriteStyle(atlasIndex);
   if (customSpriteIndex === undefined) return itemSpriteStyle(atlasIndex);
   const column = customSpriteIndex % 2;
   const row = Math.floor(customSpriteIndex / 2);

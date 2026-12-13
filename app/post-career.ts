@@ -1,4 +1,4 @@
-import { buildFutureEpilogue } from "./future-epilogues.ts";
+import { buildFutureEpilogue, type FutureRelationship } from "./future-epilogues.ts";
 import { futureLetterForCareer } from "./causal-life-events.ts";
 import { academicStoryEvent } from "./post-academic-text.ts";
 import { examStoryCatalog, examStoryEvent } from "./post-exam-text.ts";
@@ -84,6 +84,8 @@ export type PostCareerInput = {
     security?: number;
     estrangement?: number;
     personalityKey?: "reserved" | "warm" | "competitive" | "playful" | "curious";
+    friendshipBoundary?: FutureRelationship["friendshipBoundary"];
+    reunionScene?: FutureRelationship["reunionScene"];
     innerConflictKey?: "abandonment" | "burden" | "achievement" | "distance" | "caretaking" | "family";
   }>;
 };
@@ -181,6 +183,7 @@ export type PostCareerState = {
 };
 
 export type PostScene = {
+  illustration?: "gaokao-eve" | "gaokao-gate" | "gaokao-release";
   kicker: string;
   title: string;
   lead: string;
@@ -1135,6 +1138,13 @@ export function getPostScene(
   const academic = liveAcademicEvent(state, input, customizeEvent);
   if (academic) {
     const scene = postSceneFromEvent(academic);
+    if (state.stage === "gaokao-eve") {
+      scene.kicker = "高考前夜";
+      scene.illustration = "gaokao-eve";
+    } else if (state.stage === "score-release") {
+      scene.kicker = "高考查分";
+      scene.illustration = "gaokao-release";
+    }
     if (healthExam?.attendance === "optional") scene.choices.push({ id: "health-post-absence", title: "为本场请假", hint: "" });
     return scene;
   }
@@ -1153,7 +1163,8 @@ export function getPostScene(
       choices: [],
     },
     gaokao: {
-      kicker: "JUNE · GAOKAO",
+      illustration: "gaokao-gate",
+      kicker: "高考当天",
       title: "走廊里有人在核对座位号",
       lead:
         "过安检的时候，前面那个考生把证件拿反了，监考老师把纸转过来，又指给他看教室在几楼。轮到你，那人已经走到楼梯口，回头看走廊上的考场号。你顺着墙边的箭头去找自己的教室，停下来把手里的证件换了一只手拿。",

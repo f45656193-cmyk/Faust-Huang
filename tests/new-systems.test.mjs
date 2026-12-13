@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { breakupRelationship, attemptRelationshipReunion, defaultRelationship, settleRelationshipWeek } from "../app/relationship-content.ts";
-import { defaultSupplementaryBookStudy, effectiveSupplementaryMastery, SUPPLEMENTARY_MASTERY_CEILING, supplementaryExamBonus } from "../app/supplementary-books.ts";
+import { defaultSupplementaryBookStudy, effectiveSupplementaryMastery, supplementaryExamBonus } from "../app/supplementary-books.ts";
 import { drawRealQuestions, readyToSubmitRealQuestions, restoreRealQuestionSession, reviewedQuestionBank, saveRealQuestionSession, scoreRealQuestion } from "../app/real-questions.ts";
 import { latestCareerSave, parseCareerSave } from "../app/save-slots.ts";
 import { developerChangelog } from "../app/developer-changelog.ts";
@@ -14,20 +14,20 @@ test("扩充书目不进入基础模块，但能提供受控的局部考试权�
   assert.ok(bonus > 0 && bonus < 5);
 });
 
-test("掌握度保留百分制，但正常学习与旧异常数据都不会停在满值", () => {
-  assert.equal(SUPPLEMENTARY_MASTERY_CEILING, 82);
+test("扩充书目保留已学进度，高段仍受遗忘影响", () => {
+  assert.equal(effectiveSupplementaryMastery({ unlocked: true, mastery: 90, retention: 95, lastStudiedWeek: 1 }), 85.5);
   assert.equal(effectiveSupplementaryMastery({
     unlocked: true,
     mastery: 100,
     retention: 100,
     lastStudiedWeek: 20,
-  }), 82);
+  }), 100);
 });
 
 test("真实题库每个模块都可抽题，四项 T/F 按 4/3/2 重合计权", () => {
   assert.equal(reviewedQuestionBank.length, 200);
-  for (const module of ["module1", "module2", "module3", "module4"]) {
-    assert.equal(reviewedQuestionBank.filter((question) => question.module === module).length, 50);
+  for (const moduleKey of ["module1", "module2", "module3", "module4"]) {
+    assert.equal(reviewedQuestionBank.filter((question) => question.module === moduleKey).length, 50);
   }
   assert.equal(new Set(reviewedQuestionBank.map((question) => question.module)).size, 4);
   assert.equal(drawRealQuestions("REAL-TEST").length, 4);
@@ -84,7 +84,7 @@ test("最新续玩跳过损坏、空档和未知版本，长档仍保留原始�
 
 test("开发者更新日志保持倒序且本次内容已登记", () => {
   assert.ok(developerChangelog.length >= 2);
-  assert.equal(developerChangelog[0].version, "1.2.1-dev");
+  assert.equal(developerChangelog[0].version, "1.3.0-dev");
   assert.ok(developerChangelog[0].items.some((item) => item.includes("小卖部") && item.includes("图标")));
   assert.ok(developerChangelog[0].items.some((item) => item.includes("书桌抽屉")));
   assert.equal(developerChangelog[1].version, "1.2.0");

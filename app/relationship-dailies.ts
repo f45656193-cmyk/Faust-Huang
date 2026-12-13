@@ -1,5 +1,6 @@
 import type { GameEvent } from "./game-data.ts";
 import {
+  canPursueRomance,
   normalizeRelationship,
   type DeepRelationship,
   type RelationshipCandidate,
@@ -959,6 +960,7 @@ function chooseLead(ctx: RelationshipDailyContext) {
       relation: normalizeRelationship(ctx.relationships[candidate.rival.id], ctx.seed, candidate.rival.id),
     }))
     .filter(({ relation }) => ["neutral", "crush", "dating", "friend"].includes(relation.route))
+    .filter(({ candidate, relation }) => !["crush", "dating"].includes(relation.route) || canPursueRomance(ctx, candidate))
     .sort((a, b) =>
       b.relation.bond + b.relation.trust * 0.6 + b.relation.romance -
       (a.relation.bond + a.relation.trust * 0.6 + a.relation.romance),
@@ -1000,6 +1002,11 @@ export function nextRelationshipDailyEvent(ctx: RelationshipDailyContext): GameE
   const innerConflict = innerConflictFor(candidate, ctx.seed);
   return {
     id: `bondstory-${candidate.rival.id}-daily-${picked.key}`,
+    // Resolve the common editor entry while preserving the per-rival ids
+    // used by the save, cooldowns and choice handlers.
+    textAlias: `bondstory-common-daily-${picked.key}`,
+    archive: { variantKey: "common" },
+    textVariables: { NPC: name },
     phase: picked.trainingOnly ? "training" : "weekly",
     label:
       stage === "crush"
@@ -1016,6 +1023,7 @@ export function nextRelationshipDailyEvent(ctx: RelationshipDailyContext): GameE
     trigger: { earliestWeek: ctx.week, latestWeek: ctx.week },
     choices: picked.choices(name).map((option) => ({
       id: `rel-daily-${option.tone}-${candidate.personalityKey}-${innerConflict}-${candidate.rival.id}-${picked.key}`,
+      textAlias: `rel-daily-${option.tone}-common-${picked.key}`,
       title: option.title,
       preview: "",
       result: option.result,

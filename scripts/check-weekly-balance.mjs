@@ -65,7 +65,7 @@ for (const origin of engine.origins) {
       next.san = Math.max(0, development.san + examPressure);
       next.mental = development.mental;
       next.bookStudy = engine.updateBookStudy(stats.bookStudy, schedule, phase.fixed, adjusted.learningFactor, week, stats.competitionNeglectWeeks).next;
-      for (const module of ["module1", "module2", "module3", "module4"]) next[module] = engine.weightedModuleProgress(next.bookStudy, module);
+      for (const moduleKey of ["module1", "module2", "module3", "module4"]) next[moduleKey] = engine.weightedModuleProgress(next.bookStudy, moduleKey);
       next.competitionNeglectWeeks = schedule.some((action) => action.category === "study") ? 0 : stats.competitionNeglectWeeks + 1;
       if (next.san < 45) next.mindset = Math.max(0, next.mindset - (45 - next.san) / 14 - (next.san < 25 ? 1.5 : 0));
       if (!baseline) {

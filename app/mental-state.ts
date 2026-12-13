@@ -107,3 +107,4 @@ export function examCondition(san: number, mindset = 60, mental?: Partial<Mental
   const buffer = Math.min(0.035, state.resilience * 0.00025 + state.experience * 0.00015);
   return clamp(reserve - nervousness + buffer - state.strain * 0.0008, 0.45, 1.07);
 }
+

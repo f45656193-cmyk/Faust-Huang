@@ -32,7 +32,7 @@ test("server-renders the biology olympiad simulator start screen", async () => {
   const html = await response.text();
   assert.match(html, /<title>生竞人生｜生物竞赛生模拟器<\/title>/);
   assert.match(html, /选择你的起点/);
-  assert.match(html, /竞赛教练之子/);
+  assert.match(html, /竞赛教练之女/);
   assert.match(html, /中考状元/);
   assert.match(html, /世界种子/);
   assert.match(html, /<input[^>]+id="seed"[^>]+value=""/);
@@ -40,8 +40,8 @@ test("server-renders the biology olympiad simulator start screen", async () => {
   assert.match(html, /生成档案/);
   assert.match(html, /生竞人生<\/button>[^]*?by Faustian<\/span>[^]*?感谢生竞幻想乡群友共创/);
   assert.match(html, /href="https:\/\/github\.com\/f45656193-cmyk\/Faust-Huang\/issues\/new"[^>]*>Bug 反馈与建议<\/a>/);
-  assert.match(html, /HUMANITY BUILD · (?:<!-- -->)?1\.2\.1(?:<|$)/);
-  assert.doesNotMatch(html, />剧情文本编辑器<\/button>|aria-label="开发者剧情文本编辑器"|1\.2\.1-dev/);
+  assert.match(html, /HUMANITY BUILD · (?:<!-- -->)?1\.3\.0(?:<|$)/);
+  assert.doesNotMatch(html, />剧情文本编辑器<\/button>|aria-label="开发者剧情文本编辑器"|1\.3\.0-dev/);
 });
 
 test("keeps the ten-slot save archive and competition systems in source", async () => {

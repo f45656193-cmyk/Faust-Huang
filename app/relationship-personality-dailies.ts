@@ -1,5 +1,6 @@
 import type { GameEvent } from "./game-data.ts";
 import {
+  canPursueRomance,
   normalizeRelationship,
   type DeepRelationship,
   type RelationshipCandidate,
@@ -459,6 +460,7 @@ function chooseLead(ctx: RelationshipDailyContext) {
     .filter(({ rival }) => rival.scope === "school-peer" && !ctx.retiredRivalIds.includes(rival.id))
     .map((candidate) => ({ candidate, relation: normalizeRelationship(ctx.relationships[candidate.rival.id], ctx.seed, candidate.rival.id) }))
     .filter(({ relation }) => ["neutral", "crush", "dating", "friend"].includes(relation.route))
+    .filter(({ candidate, relation }) => !["crush", "dating"].includes(relation.route) || canPursueRomance(ctx, candidate))
     .sort((a, b) => b.relation.bond + b.relation.trust * 0.6 + b.relation.romance - (a.relation.bond + a.relation.trust * 0.6 + a.relation.romance))[0];
 }
 

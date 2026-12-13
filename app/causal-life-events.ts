@@ -109,7 +109,7 @@ export const causalLifeEvents: GameEvent[] = [
     concealConsequences: true,
     archive: { category: "日常生活", group: "道具支线 · 标本标签", clusterKey: "keepsake-labels-field-note", order: 1 },
     causality: { chainId: "keepsake-labels", step: 1 },
-    trigger: { earliestWeek: 14, latestWeek: 78, requiredTags: ["shop:specimen-labels"], probability: 0.55 },
+    trigger: { earliestWeek: 14, latestWeek: 78, requiresLab: true, requiredTags: ["shop:specimen-labels"], probability: 0.55 },
     choices: [
       hidden("labels-reconstruct", "留下原标签，再去纸条上的地点看看", "你在新标签上注明旧字迹受损，把能认出的地点照抄下来，其他栏先空着。到校园角落找了一圈，只拍到几只外形相近的昆虫，不能确认是不是同一种。回去时别人已经收好最后几个盒子，你还得把自己的照片和观察日期整理完。那张新标签最后留了不少空格，背面倒写得很满。", { module2: 0.8, reasoning: 0.8, san: -1, tags: ["labels:reconstructed"] }),
       hidden("labels-discard", "拍下现状，交给老师另行处理", "你把盒子和残破标签一起拍清楚，告诉老师目前只能认出地点，暂时排除不了混装。老师收进待处理箱，让你继续分拣有完整记录的那一叠。后面的工作快了不少，你还在几张完整标签上发现了重复编号。收工前你看了一眼箱子，把刚才的照片单独建了个相册，没有删。", { reasoning: 1, mindset: 1, tags: ["labels:discarded"] }),

@@ -351,7 +351,7 @@ test("联赛老对手不会因名单列表换序而变分，相同年级有各�
     const scores = (exam) => Object.fromEntries(exam.namedResults.map(({ rivalId, score }) => [rivalId, score]));
     assert.deepEqual(scores(normal), scores(reversed));
     assert.equal(normal.rawScore, reversed.rawScore);
-    assert(normal.seriousFieldSize > 100 && normal.seriousFieldSize <= 200);
+    assert(normal.seriousFieldSize >= 58 && normal.seriousFieldSize <= 112);
     assert.equal(normal.competitorScores.length, world.provinceParticipants - 1);
     assert(new Set(normal.namedResults.map((entry) => entry.rank)).size > 1);
     const gains = candidates.map(({ rival }) => engine.rivalSnapshot(rival, seed, 54).level - engine.rivalSnapshot(rival, seed, 22).level);
@@ -364,11 +364,15 @@ test("联赛老对手不会因名单列表换序而变分，相同年级有各�
   assert(acrossSeeds.every((score) => Math.abs(score * 5 - Math.round(score * 5)) < 1e-9));
 });
 
-test("长期备赛人数随省份和赛季变化，小圈子允许低于150，具名选手不叠加", () => {
+test("长期备赛圈常见六十至百人，强省大届可略超，具名选手不重复占位", () => {
   const smaller = provincialPreparationCohort(1050, 70, 0.9, 0.2);
   const larger = provincialPreparationCohort(1500, 90, 1.1, 0.9);
-  assert(smaller.targetSerious < 150);
-  assert(larger.targetSerious > 170 && larger.targetSerious <= 200);
+  assert.equal(smaller.targetSerious, 71);
+  assert(larger.targetSerious > 100 && larger.targetSerious <= 112);
+  assert.equal(smaller.otherSerious, 0);
+  const seasons = Array.from({ length: 101 }, (_, i) => provincialPreparationCohort(1250, 60, 1, i / 100).targetSerious);
+  assert(new Set(seasons).size > 15);
+  assert(seasons.every(n => n >= 60 && n <= 100));
   assert.equal(larger.otherSerious + 90 + 1, larger.targetSerious);
   assert.equal(provincialPreparationCohort(1500, 100, 1.1, 0.9).targetSerious, larger.targetSerious);
   assert.deepEqual(provincialPreparationCohort(10, 8, 1, 0.999), { targetSerious: 10, otherSerious: 1 });

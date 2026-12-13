@@ -1,0 +1,14 @@
+/* dev-expert · anti-slop: P5 H4 E4 S5 R5 V4 */
+.origin-portrait {
+  margin-block-start: .875rem;
+  aspect-ratio: 16 / 9;
+  inline-size: 100%;
+  max-block-size: clamp(10rem, 28svh, 15rem);
+  background: var(--paper-edge) 68% 43% / cover no-repeat;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.dossier-main .origin-portrait {
+  max-inline-size: 32rem;
+  max-block-size: none;
+  margin-inline: auto;
+}
