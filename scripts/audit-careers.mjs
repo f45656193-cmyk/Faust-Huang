@@ -3,6 +3,7 @@ import { plannerFixture } from "../tests/planner-harness.mjs";
 import { weeklyActions, textbooks } from "../app/game-data.ts";
 import { parseCareerSave } from "../app/save-slots.ts";
 import { requiresLoan, traitOptions } from "../app/challenge-traits.ts";
+import { treasureBoard } from "../app/treasure.ts";
 
 const actions = Object.fromEntries(weeklyActions.map(a => [a.id, a]));
 const modes = ["steady", "overwork", "recover", "return", "real"];
@@ -82,7 +83,14 @@ function play(seed, origin, mode, focus, firstYearOnly) {
         stage: x.postCareerState?.stage ?? "first-year-complete" };
     }
     if (x.eventResultNotice) { x.continueAfterEventResult(); continue; }
-    if (x.pendingWeekReview) { x.setPendingWeekReview(null); continue; }
+    if (x.pendingWeekReview) {
+      const record = x.pendingWeekReview;
+      if (record.findStory && !record.findStoryRead) {
+        events.push(record.week + ":treasure-page-" + record.findStory.item);
+        x.setPendingWeekReview({ ...record, findStoryRead: true });
+      } else x.setPendingWeekReview(null);
+      continue;
+    }
     if (x.realQuestionSession) {
       const q = x.realQuestionSession;
       if (q.finished) x.setRealQuestionSession(null);
@@ -121,6 +129,16 @@ function play(seed, origin, mode, focus, firstYearOnly) {
     }
     if (x.pendingEvent) {
       const e = x.pendingEvent;
+      if (e.hunt) {
+        assert.ok(x.regularSchoolOnly || !x.weekPhase.isTraining, location + " away from school");
+        const board = treasureBoard(seed + e.id, e.hunt);
+        if (board.remaining > 0) {
+          const index = board.desks.findIndex(d => d.status === "covered");
+          assert.ok(index >= 0, location + " no searchable desks");
+          x.setPendingEvent({ ...e, hunt: { ...e.hunt, searched: [...e.hunt.searched, index] } });
+        } else x.resolvePendingEvent();
+        continue;
+      }
       const choices = x.healthAwareEventChoices(e, p, week).filter(c => (c.effects.pocketMoney ?? 0) + p.pocketMoney >= 0);
       const camp = e.id.match(/^national-([12])-camp-choice$/);
       const routes = focus?.split("+");

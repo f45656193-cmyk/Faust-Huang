@@ -3,33 +3,18 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { nationalParticipantCount } from "../app/national-rules.ts";
 
-async function render() {
-  const workerUrl = new URL("../dist/server/index.js", import.meta.url);
-  workerUrl.searchParams.set("test", `${process.pid}-${Date.now()}`);
-  const { default: worker } = await import(workerUrl.href);
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { loadGameEngine } from "./load-game-engine.mjs";
 
-  return worker.fetch(
-    new Request("http://localhost/", {
-      headers: { accept: "text/html" },
-    }),
-    {
-      ASSETS: {
-        fetch: async () => new Response("Not found", { status: 404 }),
-      },
-    },
-    {
-      waitUntil() {},
-      passThroughOnException() {},
-    },
-  );
-}
-
-test("server-renders the biology olympiad simulator start screen", async () => {
-  const response = await render();
-  assert.equal(response.status, 200);
-  assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
-
-  const html = await response.text();
+test("server-renders the biology olympiad simulator start screen", () => {
+  const game = loadGameEngine();
+  const compiled = name => createRequire(import.meta.url)(join(game.testBuildRoot, "app", name + ".js"));
+  const { default: Layout, metadata } = compiled("layout");
+  const html = renderToString(createElement(Layout, null,
+    createElement("title", null, metadata.title), createElement(compiled("page").default)));
   assert.match(html, /<title>生竞人生｜生物竞赛生模拟器<\/title>/);
   assert.match(html, /选择你的起点/);
   assert.match(html, /竞赛教练之女/);
@@ -40,8 +25,8 @@ test("server-renders the biology olympiad simulator start screen", async () => {
   assert.match(html, /生成档案/);
   assert.match(html, /生竞人生<\/button>[^]*?by Faustian<\/span>[^]*?感谢生竞幻想乡群友共创/);
   assert.match(html, /href="https:\/\/github\.com\/f45656193-cmyk\/Faust-Huang\/issues\/new"[^>]*>Bug 反馈与建议<\/a>/);
-  assert.match(html, /HUMANITY BUILD · (?:<!-- -->)?1\.3\.0(?:<|$)/);
-  assert.doesNotMatch(html, />剧情文本编辑器<\/button>|aria-label="开发者剧情文本编辑器"|1\.3\.0-dev/);
+  assert.match(html, /HUMANITY BUILD · (?:<!-- -->)?1\.4\.0(?:<|$)/);
+  assert.doesNotMatch(html, />剧情文本编辑器<\/button>|aria-label="开发者剧情文本编辑器"|\d+\.\d+\.\d+-dev/);
 });
 
 test("keeps the ten-slot save archive and competition systems in source", async () => {

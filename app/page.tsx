@@ -4,19 +4,24 @@ import { Fragment, useEffect, useEffectEvent, useMemo, useRef, useState, type Re
 import { NationalRanking } from "./national-ranking";
 import { romanceSceneForEvent } from "./romance-art";
 import { CompetitionRadar } from "./competition-radar";
+import { mergeBadges, mergeEndings, syncCollection } from "./collection-sync";
 import { competitionAbilities } from "./competition-abilities";
 import { competitionDraw, leagueQuestionUnits, leagueSectionTiers, leagueTiers, provincialPreparationCohort, rivalTrainingOffset } from "./competition-sampling";
 import { allowanceChanceLevel } from "./allowance-display";
+import { intervention, interventionTag, hasIntervened, promiseTag, dueVisit, returnVisit } from "./household";
+import { confirmedSupport, costOfWaiting, familyResponse, initialBond } from "./family-attitude";
 import { allowanceReplyEvent } from "./allowance-events";
 import { afterAssessmentReview, reviewStressEventPrefix } from "./assessment-review-events";
 import { monthMonday, schoolExamForWeek } from "./school-calendar";
+import { seniorStageDue, seniorWeekLearning, termChoice } from "./senior-term";
 import { regularActionAllowed, regularReturnTag, regularReturnWeek, regularSchoolActions, regularSchoolEvent, regularSchoolHealthHistory, regularSchoolHealthScene, regularSchoolWeek } from "./regular-school";
 import { campusActivityForWeek } from "./campus-activities";
 import { externalContactTag, externalRelationshipProfile, nextExternalRelationshipEvent } from "./external-relationships";
+
 import { nextCampusRelationshipDay } from "./campus-relationship-days";
 import { revealedRivalImpressions } from "./rival-impressions";
 import { StoryPassage } from "./story-passage";
-import { atRiskOfLowSanExit, consultationCost, earlyLowSanScene, filterLowSanOptionalEvent, freshLowSanHistory, healthExamAbsences, healthExamAttendance, lowSanAllowsAction, lowSanCheckIn, lowSanCollapseScene, lowSanConsultationTime, lowSanFogTier, lowSanStudyLoads, lowSanVisualLevel, observeLowSan, recordLowSanChoice, type HealthExamAbsence, type LowSanHistory, type LowSanSupport } from "./low-san";
+import { atRiskOfLowSanExit, consultationCost, earlyLowSanScene, filterLowSanOptionalEvent, freshLowSanHistory, healthExamAbsences, healthExamAttendance, lowSanAllowsAction, lowSanCheckIn, lowSanCollapseScene, lowSanConsultationTime, lowSanFogTier, lowSanStudyLoads, lowSanVisualLevel, observeLowSan, recordLowSanChoice, type HealthExamAbsence, type LowSanSupport } from "./low-san";
 import { healthExamAbsenceEvent, makeLowSanEvent, readLowSanScene } from "./low-san-text";
 import { watchLowSanVisual } from "./low-san-visual";
 import { eventChoicesForDisplay, forcedBreakupFarewellPrefix, forcedBreakupFarewellVariant, makeForcedBreakupFarewell } from "./held-choice-events";
@@ -59,13 +64,41 @@ import { examNerves, normalMemory, rememberExam, rememberDecision, settleExamWee
 import { nextRivalCareerEvent, rivalWinterDelta, rivalCareer, rivalComposure, type RivalCareer } from "./rival-career";
 import { CampusScene } from "./campus-scene";
 import { OriginPortrait, originTitle } from "./origin-portrait";
-import { CampusArt, illustrationFor, seasonalScene, VisualSettings, type Illustration } from "./campus-art";
+import { CampusArt, classroom, illustrationFor, seasonalScene, VisualSettings, type Illustration } from "./campus-art";
 import { nextExamStory } from "./exam-stories";
 import { habitStory } from "./habit-stories";
 import { temperamentFor, isCompanyAction, habitChoice, weekHabit, innerVoice, type Temperament } from "./temperament";
 import { traitEncounter } from "./trait-stories";
 import { drawTraits, requiresLoan, traitOptions, traitPlan, traitTags, type TraitId } from "./challenge-traits";
 import { campusStoryForWeek } from "./campus-stories";
+import { countySceneForWeek } from "./county-scenes";
+import { combineActions, pauseReason, relationshipTurn, repeatPlan } from "./regular-plan";
+import { returnStoryForWeek } from "./return-stories";
+import { classmateStoryForWeek } from "./classmate-stories";
+import { awayRotation } from "./away-rotation";
+import { originSerialForWeek } from "./origin-serials";
+import { accessForWeek, networkFor, schoolIllustration } from "./school-access";
+import { homeForWeek, horizon, portraitForWeek } from "./home-scenes";
+import { canTalk, partnerReply, partnerStory, spendTime, waysToSpend, type TimeTogether } from "./partner-life";
+import { contactWindow, phoneProfile, type ContactWindow } from "./communication";
+import { communicationScene, messageAfterBreak } from "./communication-events";
+import { carryHome, enterRoom, giftKey, readGift, treasureAchievements, treasureBoard, treasureEvent, treasureWeek, treasureTag } from "./treasure";
+import { faustAside, narcissusAchievement, readToLastSheet, treasureMoment, type TreasureMemory } from "./treasure-stories";
+import { TreasureIcon } from "./TreasureIcon";
+import { TreasureRoom } from "./TreasureRoom";
+import { LeavingDesk } from "./LeavingDesk";
+import { badmintonAction } from "./treasure-links";
+import { deskGifts, passFaustId, passOnId } from "./desk-gifts";
+import { revisitWhy } from "./why-biology";
+import { schoolSerialForWeek } from "./school-serials";
+import { drawSeniorThread } from "./senior-fiction";
+import { inkForWeek, storyImpressions } from "./ink-stories";
+import { shortSchoolForWeek } from "./short-school";
+import { classroomRotation } from "./classroom-rotation";
+import { confidantSerialForWeek } from "./confidant-serials";
+import { progressSchoolStudy, schoolCohort, schoolExam, schoolProfiles, type SchoolCohort, subjectActions, type SchoolStudy } from "./school-study";
+import { competitionSelfStudyFactor, countyMethod, keptRecall, learnMethod, regularLearning, type CountyMethod } from "./study-path";
+import { schoolRankText, schoolStandingFor, type SchoolStanding } from "./school-history";
 import { campusAchievementConditions, campusAchievementDefinitions } from "./campus-collection";
 import { traitAchievementConditions, traitAchievementDefinitions } from "./trait-collection";
 import { advanceTextbookCourse, advanceMastery, textbookRecallGain } from "./textbook-learning";
@@ -75,6 +108,7 @@ import {
   defaultSupplementaryBookStudy,
   effectiveSupplementaryMastery,
   supplementaryBooks,
+  supplementaryFinds,
   supplementaryExamBonus,
   supplementaryExperimentBonus,
   type SupplementaryBookState,
@@ -104,10 +138,12 @@ import {
 } from "./exam-scoring";
 import {
   communityAchievementConditions,
+  lowMasteryEntry,
+  type StandingsSnapshot,
   communityAchievementDefinitions,
   communityAchievementUnlockMethods,
 } from "./community-achievements";
-import { applyRelationshipChoice, defaultRelationship, nextRelationshipStoryEvent, nextRejectionMeeting, restoreRelationship, restoreRelationshipEvent, normalizeRelationship, relationshipLearningBoost, relationshipWeeklyMoodEffect, relationshipRouteLabel, breakupRelationship, attemptRelationshipReunion, settleRelationshipWeek, type DeepRelationship, type PlayerGender } from "./relationship-content";
+import { applyRelationshipChoice, defaultRelationship, nextRelationshipStoryEvent, nextRejectionMeeting, restoreRelationship, restoreRelationshipEvent, normalizeRelationship, availableSilence, relationshipLearningBoost, relationshipWeeklyMoodEffect, relationshipRouteLabel, breakupRelationship, attemptRelationshipReunion, settleRelationshipWeek, type DeepRelationship, type PlayerGender } from "./relationship-content";
 import { nextRelationshipDailyEvent } from "./relationship-dailies";
 import { nextPersonalityDailyEvent } from "./relationship-personality-dailies";
 import { nextFantasyStoryEvent } from "./fantasy-content";
@@ -163,7 +199,7 @@ const origins: Origin[] = [
     story:
       "父母中有一位长期从事学科竞赛训练。你不缺方向，也不缺教材，但餐桌上的每一次闲聊都可能变成训练复盘。",
     upside: "竞赛学习效率 +8%；更容易获得家庭指导与零花钱。",
-    cost: "要钱消耗支持度 +20%；竞赛考试失利会额外扣SAN与家庭支持。",
+    cost: "要钱消耗亲子关系 +20%；竞赛考试失利会额外扣SAN与竞赛支持。",
     stats: {
       familyWealth: 58,
       familySupport: 92,
@@ -185,7 +221,7 @@ const origins: Origin[] = [
     story:
       "一张漂亮的中考成绩单让所有人相信你适合竞赛。学校愿意给资源，教练也对你格外关注——尽管你还不知道自己是否真的喜欢生物。",
     upside: "常规学习效率 +15%；学校重视，早期常规退路最宽。",
-    cost: "竞赛自学效率 -5%；排名落到后45%会触发光环压力。",
+    cost: "入门快，但连续几场校考退步，光环也会变成压力。",
     stats: {
       familyWealth: 55,
       familySupport: 76,
@@ -228,7 +264,7 @@ const origins: Origin[] = [
     subtitle: "没有成熟路线，但你愿意把能找到的资料都看一遍。",
     story:
       "学校里很少有人认真准备生物竞赛，教练也需要兼顾常规教学。你可能走很多弯路，却拥有定义自己道路的自由。",
-    upside: "自主竞赛学习效率 +10%；低资源路线可解锁校外资源网剧情。",
+    upside: "靠复盘、回头练和交流摸索出自己的学法，后劲足。",
     cost: "要零花钱成功率 -5%；实验、资料和培训支持需要靠成绩争取。",
     stats: {
       familyWealth: 38,
@@ -236,8 +272,8 @@ const origins: Origin[] = [
       schoolSupport: 28,
       academics: 70,
       social: 62,
-      resilience: 78,
-      san: 84,
+      resilience: 65,
+      san: 74,
       pocketMoney: 100,
       monthlyPocketMoney: 55,
     },
@@ -250,7 +286,7 @@ const origins: Origin[] = [
     subtitle: "家里能承担试错，但不会替你读完任何一本书。",
     story:
       "额外教材、外地课程和更舒适的生活条件都不是难题。真正的问题是，家长愿意为一个结果未知的选择支持多久。",
-    upside: "小卖部九折；要钱成功率 +14%、支持度消耗 -30%。",
+    upside: "小卖部九折；要钱成功率 +14%、亲子关系消耗 -30%。",
     cost: "资源不直接增加掌握；消费方式会影响同伴关系，支持仍受成绩约束。",
     stats: {
       familyWealth: 94,
@@ -265,15 +301,6 @@ const origins: Origin[] = [
     },
     tags: ["选择丰富", "生活宽裕", "结果期待"],
   },
-];
-
-const schoolNames = [
-  "栖川实验中学",
-  "临江第一中学",
-  "青岚高级中学",
-  "望岳外国语学校",
-  "云泽县中学",
-  "明理书院",
 ];
 
 const supportLabels = ["谨慎观望", "心存疑虑", "暂时支持", "比较支持", "全力支持"];
@@ -370,6 +397,10 @@ function secondSundayOfAugust(year: number) {
 
 function weekOfDate(start: Date, target: Date) {
   return Math.floor((target.getTime() - start.getTime()) / 604800000) + 1;
+}
+
+function firstExamYearFor(base: number) {
+  return 2027 + (base % 2);
 }
 
 function calendarFor(firstExamYear: number, week: number) {
@@ -513,6 +544,11 @@ function simulateProvincialExam(
     return { index, isLiterature: index >= basics, moduleIndex, tier, difficulty };
   });
   const requiredSpeed = paper.load * 0.78 + (42 + paperWeirdness * 13) * 0.22;
+  // A challenge concerns one specific T/F judgment. Keep the mark changes
+  // in field order, not a second simulation of the entire paper at publication.
+  const reviewable: { index: number; gain: number }[] = [];
+  let disputed: (typeof reviewable)[number] | undefined;
+  const gains: number[] = [];
   const formFor = (candidateKey: string) => (
     competitionDraw(hashSeed(`${candidateKey}-form-a`)) +
     competitionDraw(hashSeed(`${candidateKey}-form-b`)) - 1
@@ -565,6 +601,15 @@ function simulateProvincialExam(
       const remaining = (PROVINCIAL_QUESTION_COUNT - 2) * 10 - units;
       const awarded = points <= remaining ? points : remaining >= 5 ? 5 : remaining > 0 ? 1 : 0;
       units += awarded;
+      if (recordSections && (awarded === 5 || awarded === 1)) {
+        reviewable.push({ index: question.index, gain: awarded === 5 ? 1 : 0.8 });
+      } else if (disputed?.index === question.index) {
+        // The simulation stores the number correct, not their order. Of the
+        // five zero-credit patterns, three improve from one correct to two.
+        const roll = competitionDraw(hashSeed(`${candidateKey}-dispute-${question.index}`));
+        gains.push(awarded === 5 && roll < .25 ? 1 : awarded === 1 && roll < .5 ? .8 :
+          awarded === 0 && roll < .6 ? .2 : 0);
+      }
       if (recordSections) {
         const band = difficultyBreakdown[question.tier];
         band.total++;
@@ -601,6 +646,9 @@ function simulateProvincialExam(
     true,
   );
   const rawScore = correctTotal * PROVINCIAL_POINTS_PER_QUESTION;
+  if (reviewable.length && seededUnit(`${seed}-appeal-opportunity-${week}`) < 0.48) {
+    disputed = reviewable[Math.floor(competitionDraw(hashSeed(`${seed}-disputed-question-${week}`)) * reviewable.length)];
+  }
 
   const eligibleNamedRivals = namedRivals.filter(
     ({ rival, retiredWeek }) =>
@@ -755,10 +803,6 @@ function simulateProvincialExam(
     rawScore + draftDelta,
     PROVINCIAL_MAX_SCORE,
   );
-  const appealDelta =
-    seededUnit(`${seed}-appeal-opportunity-${week}`) < 0.48
-      ? competitionDisplayPoints(1 + seededUnit(`${seed}-appeal-delta-${week}`) * 3)
-      : 0;
   const rankFor = (score: number) => rankAgainst(competitorScores, score);
   const breakdown = Object.values(counts).map((section) => ({
     name: section.name,
@@ -776,6 +820,7 @@ function simulateProvincialExam(
     response,
     paper,
     masteryAtExam: moduleKeys.reduce((sum, key) => sum + stats[key], 0) / moduleKeys.length,
+    maxModuleAtExam: Math.max(...moduleKeys.map(key => stats[key])),
     difficultyBreakdown,
     rawScore,
     estimateLow,
@@ -784,7 +829,12 @@ function simulateProvincialExam(
     estimateRankHigh: rankFor(estimateLow),
     draftScore,
     draftRank: rankFor(draftScore),
-    appealDelta,
+    appealDelta: disputed?.gain ?? 0,
+    appealReview: disputed && {
+      question: disputed.index + 1,
+      accepted: competitionDraw(hashSeed(`${seed}-appeal-decision-${week}`)) < 0.5,
+      gains,
+    },
     maxScore: PROVINCIAL_MAX_SCORE,
     participants: world.provinceParticipants,
     firstPrizeEnd: world.firstPrizeEnd,
@@ -993,7 +1043,7 @@ function generateAssessmentRecap(
   provincialAttempt?: ProvincialAttempt,
   nationalAttempt?: NationalAttempt,
   nationalStage?: "theory" | "experiment",
-  schoolStrength = 0.58,
+  school: SchoolCohort | number = 0.58,
   schoolParticipants = 680,
   activeSchoolTeamSize = 12,
   mockRivals: NamedExamRivalContext[] = [],
@@ -1064,67 +1114,21 @@ function generateAssessmentRecap(
     };
   }
   if (assessment.type === "school") {
-    const maxima: Record<string, number> = {
-      语文: 150,
-      数学: 150,
-      英语: 150,
-      物理: 100,
-      化学: 100,
-      生物: 100,
-    };
     const coverage = regularCoverage(stats, week);
-    const assessmentAdjustment = assessment.title.includes("月考")
-      ? 0.015
-      : assessment.title.includes("期末")
-        ? -0.018
-        : 0;
-    const subjectScores = assessment.subjects.map((subject, index) => {
-      const maxScore = maxima[subject] ?? 100;
-      const subjectNoise =
-        (seededUnit(`${seed}-${assessment.id}-${subject}-${index}`) - 0.5) *
-        (stats.san < 45 ? 0.18 : 0.11);
-      const sanAdjustment = (stats.san - 55) / 900 + playerComposure(stats, seed, week, assessment.id, false, true) / 100;
-      const rate = clamp(
-        0.2 +
-          coverage * 0.68 +
-          assessmentAdjustment +
-          sanAdjustment +
-          subjectNoise,
-        0.18,
-        0.96,
-      );
-      const score = Math.round(maxScore * rate);
-      return {
-        name: subject,
-        score,
-        maxScore,
-        note:
-          rate >= 0.86
-            ? "本阶段掌握扎实"
-            : rate >= 0.72
-              ? "基本跟上当前教学"
-              : rate >= 0.58
-                ? "存在连续知识缺口"
-                : "本阶段内容明显脱节",
-      };
+    const { subjects: subjectScores, totalScore, rank, participants } = schoolExam({
+      assessment, week, coverage, study: stats.schoolStudy, san: stats.san,
+      ...(typeof school === "number" ? { schoolStrength: school, participants: schoolParticipants } : { cohort: school }),
+      biology: (stats.module1 + stats.module2 + stats.module3 + stats.module4) / 4,
+      composure: playerComposure(stats, seed, week, assessment.id, false, true),
+      draw: key => competitionDraw(hashSeed(seed + "-school:" + key)),
     });
-    const totalScore = subjectScores.reduce((total, subject) => total + subject.score, 0);
-    const performance = totalScore / 750;
-    const rankNoise =
-      (seededUnit(`${seed}-school-rank-${assessment.id}-${week}`) - 0.5) *
-      0.07;
-    const rankFraction = clamp(
-      1 / (1 + Math.exp((performance - schoolStrength) * 9)) + rankNoise,
-      0.003,
-      0.995,
-    );
     return {
       id: assessment.id,
       title: assessment.title,
       type: "school",
       subjects: subjectScores,
-      rank: Math.max(1, Math.round(schoolParticipants * rankFraction)),
-      participants: schoolParticipants,
+      rank,
+      participants,
       lowRegularPenalty: coverage < 0.58,
       totalScore,
       maxScore: 750,
@@ -1328,6 +1332,8 @@ type PlayerStats = {
   mindset: number;
   mental?: MentalDevelopment;
   examMemory?: ExamMemory;
+  schoolStudy?: SchoolStudy;
+  countyMethod?: CountyMethod;
   lastPractice?: Partial<Record<keyof typeof experimentModuleLabels, number>>;
   practiceRust?: Partial<Record<keyof typeof experimentModuleLabels, number>>;
   temperament?: Temperament;
@@ -1337,6 +1343,8 @@ type PlayerStats = {
   coachFavor: number;
   peerFavor: number;
   familySupport: number;
+  familyBond: number;
+  earplugsUntil?: number;
   regularNeglectWeeks: number;
   competitionNeglectWeeks: number;
   slackDependence: number;
@@ -1345,6 +1353,7 @@ type PlayerStats = {
 };
 
 type BookStudyState = {
+  spacedChecks?: number;
   course: number;
   notes: number;
   practice: number;
@@ -1353,12 +1362,25 @@ type BookStudyState = {
   lastStudiedWeek: number;
 };
 
+type RunningPlan = {
+  mode: "once" | "maintain";
+  start: number;
+  label: string;
+  ids: string[];
+  before: PlayerStats;
+};
+
 type WeekRecord = {
   week: number;
+  repeatIds?: string[];
+  changedContact?: string;
+  findStory?: TreasureMemory;
+  findStoryRead?: boolean;
   headline: string;
   changes: Array<{ label: string; value: number }>;
   efficiency: number;
   fluctuation: number;
+  sanBefore?: number;
   sanAfter?: number;
   fixedActions?: Array<{ title: string; cost: number }>;
   chosenActions?: Array<{ title: string; count: number; cost: number }>;
@@ -1367,12 +1389,24 @@ type WeekRecord = {
 
 type WeekMoment = {
   kind: "opening" | "event" | "assessment" | "absence";
+  schoolScores?: Record<string, number>;
+  schoolStanding?: SchoolStanding;
   assessmentType?: "school" | "competition";
   title: string;
   choice?: string;
   result?: string;
   effects?: GameEffect;
 };
+
+function schoolResultLine(standing: SchoolStanding) {
+  return `${formatNumber(schoolDisplayPoints(standing.totalScore))} 分 · ${schoolRankText(standing)}`;
+}
+
+function journalHeadline(record: WeekRecord) {
+  const exam = record.moments?.find(moment => moment.schoolStanding);
+  if (!exam?.schoolStanding) return record.headline;
+  return `${exam.title} · ${schoolResultLine(exam.schoolStanding)}`;
+}
 
 function leagueSectionNote(section: ProvincialAttempt["breakdown"][number]) {
   const partial = section.three === undefined ? "" : ` · 对三项 ${section.three} · 对两项 ${section.two}`;
@@ -1406,11 +1440,13 @@ type AssessmentRecap = {
 };
 
 type ProvincialAttempt = {
+  atList?: StandingsSnapshot;
   attemptNumber: 1 | 2;
   paper?: ExamPaper;
   response?: "quiet" | "freeze";
   examWeek: number;
   masteryAtExam?: number;
+  maxModuleAtExam?: number;
   maxScore: number;
   rawScore: number;
   estimateLow: number;
@@ -1420,6 +1456,7 @@ type ProvincialAttempt = {
   draftScore: number;
   draftRank: number;
   appealDelta: number;
+  appealReview?: { question: number; accepted: boolean; gains: number[] };
   participants: number;
   firstPrizeEnd: number;
   secondPrizeEnd: number;
@@ -1500,6 +1537,7 @@ function normalizeProvincialAttemptScoreScale(
 }
 
 type NationalAttempt = {
+  atAward?: StandingsSnapshot;
   attemptNumber: 1 | 2;
   paper?: ExamPaper;
   theoryWeek: number;
@@ -1543,6 +1581,7 @@ type DisplayEffectKey =
   | "coachFavor"
   | "peerFavor"
   | "familySupport"
+  | "familyBond"
   | "pocketMoney";
 
 const effectLabels: Array<[DisplayEffectKey, string]> = [
@@ -1559,7 +1598,8 @@ const effectLabels: Array<[DisplayEffectKey, string]> = [
   ["san", "SAN"],
   ["coachFavor", "教练好感"],
   ["peerFavor", "同学好感"],
-  ["familySupport", "家庭支持"],
+  ["familySupport", "竞赛支持"],
+  ["familyBond", "亲子关系"],
   ["pocketMoney", "零花钱"],
 ];
 
@@ -1699,6 +1739,7 @@ type RetirementFlow = {
   step: 0 | 1 | 2;
   resumeWeek?: number;
   initiatedBy?: "self" | "family" | "coach" | "eligibility";
+  familyKey?: KeepsakeFamilyKey;
 };
 
 function secondExitDue(tags: readonly string[]) {
@@ -1711,6 +1752,22 @@ function secondStandingsMessage(event?: GameEvent | null) {
 
 function eligibilityExit(week: number): RetirementFlow {
   return { stage: "second-failure", step: 0, resumeWeek: week, initiatedBy: "eligibility" };
+}
+
+function WeekReviewTitle({ pendingWeekReview, san }: {
+  pendingWeekReview: Pick<WeekRecord, "week" | "headline">;
+  san: number;
+}) {
+  return (
+    <aside className="week-review-title">
+      <p className="kicker">WEEK {String(pendingWeekReview.week).padStart(2, "0")} · REVIEW</p>
+      <h1>{pendingWeekReview.headline}</h1>
+      <div className="week-review-san">
+        <span>结算后 SAN</span>
+        <strong>{formatNumber(san)}</strong>
+      </div>
+    </aside>
+  );
 }
 
 type EventResultNotice = {
@@ -1881,8 +1938,29 @@ const achievementDefinitions: AchievementDefinition[] = [
   },
   ...communityAchievementDefinitions,
   ...campusAchievementDefinitions,
+  ...treasureAchievements,
+  narcissusAchievement,
   ...traitAchievementDefinitions,
 ];
+
+// Pre-fix collections used the week when the notification was checked.
+// A third-year ⑨ cannot be an exam award. Keep undated or ambiguous old records.
+const lastLeagueSettlement = Math.max(...[0, 1].map(i => calendarFor(firstExamYearFor(i), 1).secondExamWeek)) + 1;
+function restoredCollection(raw: unknown) {
+  const ledger: Record<string, string> = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return ledger;
+  for (const [id, value] of Object.entries(raw)) {
+    if (typeof value !== "string") continue;
+    if (id === "baka-nine" && Number(value.split("|")[1]) > lastLeagueSettlement) continue;
+    ledger[id] = value;
+  }
+  return ledger;
+}
+
+function restoredEndings(raw: unknown): EndingArchiveRecord[] {
+  return Array.isArray(raw) ? raw.filter(item => item && typeof item.id === "string" &&
+    typeof item.endingTitle === "string") : [];
+}
 
 function achievementMethod(achievement: AchievementDefinition) {
   const methods: Record<string, string> = {
@@ -1923,42 +2001,40 @@ const shopItems: ShopItem[] = [
   {
     id: "coffee",
     name: "冰美式",
-    price: 12,
+    price: 8,
     category: "补给",
     rarity: "green",
     atlasIndex: 0,
-    description: "本周多 1 点行动时间，SAN −2。每周限用一次。",
+    description: "本周行动点 +1，SAN −1.5。每周限一杯。",
     flavor: "冰没化，杯套先湿透了。",
     consumable: true,
-    effects: { san: -2 },
+    effects: { san: -1.5 },
     bonusActionPoints: 1,
     effectVisible: true,
   },
   {
     id: "chocolate",
     name: "抽屉里的巧克力",
-    price: 10,
+    price: 14,
     category: "补给",
     rarity: "green",
     atlasIndex: 1,
-    description: "SAN +3，心态 +0.3。每周限用一次。",
+    description: "立即回复 2 点 SAN。连着吃第二周回 1.5 点，之后每周回 1 点。停一周恢复，每周限一块。",
     flavor: "银纸拆得太响，前桌回头问还有没有。",
     consumable: true,
-    effects: { san: 3, mindset: 0.3 },
+    effects: { san: 2 },
     effectVisible: true,
   },
   {
     id: "energy-drink",
     name: "蓝色功能饮料",
-    price: 26,
+    price: 10,
     category: "补给",
     rarity: "blue",
     atlasIndex: 2,
-    description: "本周最多多 2 点行动时间，SAN −5、心态 −1。补给合计最多多 2 点，每周限用一次。",
+    description: "本周自主学习的 SAN 消耗减半，最多省 4 点。结算时才喝，没用上就留着。每周限一罐。",
     flavor: "蓝罐拉环刚掰开，气泡就冒上了手指。",
     consumable: true,
-    effects: { san: -5, mindset: -1 },
-    bonusActionPoints: 2,
     effectVisible: true,
   },
   {
@@ -1982,10 +2058,9 @@ const shopItems: ShopItem[] = [
     category: "补给",
     rarity: "green",
     atlasIndex: 4,
-    description: "SAN +2，心态 +0.5。每周限用一次。",
+    description: "从本周起连续 4 周，学习效率的随机波动只升不降。低 SAN 仍会影响效率。",
     flavor: "戴上之后听不清隔壁背书，倒听清了自己的呼吸。",
     consumable: true,
-    effects: { san: 2, mindset: 0.5 },
     effectVisible: true,
   },
   {
@@ -2516,7 +2591,7 @@ function getWeekPhase(
       });
     }
   } else if (week <= calendar.firstSummerFinalWeek) {
-    label = "高一下学期 · 正常上课";
+    label = temporaryLeave ? "高一下学期 · 临时停课" : "高一下学期 · 正常上课";
     if (!isLeave) {
       fixed.push({
         title: "五天常规课程",
@@ -2532,7 +2607,7 @@ function getWeekPhase(
       effects: { reasoning: 1, coachFavor: 1, san: -2 },
     });
   } else if (week <= calendar.mandatoryLeaveWeek) {
-    label = "高二上学期 · 尚未停课";
+    label = mandatoryLeave ? "高二上学期 · 统一停课" : formalLeave ? "高二上学期 · 正式停课" : "高二上学期 · 尚未停课";
     if (!isLeave) {
       fixed.push({
         title: "五天常规课程",
@@ -2668,8 +2743,11 @@ function getWeekPhase(
     });
   }
 
+  const targetExamWeek = week < calendar.firstExamWeek ? calendar.firstExamWeek : calendar.secondExamWeek;
+  const weeksToProvincial = targetExamWeek - week;
+  const sprint = weeksToProvincial >= 1 && weeksToProvincial <= 12;
   if (
-    !isTraining && week >= 12 &&
+    !sprint && !isTraining && week >= 12 &&
     week <= 72 &&
     !label.includes("军训") &&
     week % 3 === 0 &&
@@ -2696,20 +2774,14 @@ function getWeekPhase(
     });
   }
 
-  const targetExamWeek =
-    week < calendar.firstExamWeek
-      ? calendar.firstExamWeek
-      : calendar.secondExamWeek;
-  const weeksToProvincial = targetExamWeek - week;
-  if (weeksToProvincial >= 1 && weeksToProvincial <= 12) {
+  if (sprint) {
     const isInstitutionMock = weeksToProvincial % 2 === 0;
     const focusBook = textbooks[
       hashSeed(`sprint-paper-${week}`) % textbooks.length
     ];
-    const existingAssessment = fixed.some((item) => item.assessment);
     fixed.push({
       title: isInstitutionMock
-        ? `省赛冲刺 · 第${13 - weeksToProvincial}次机构整卷模考`
+        ? `省赛冲刺 · 第${7 - weeksToProvincial / 2}次机构整卷模考`
         : `省赛冲刺 · 近年联赛真题限时测试`,
       cost: 1,
       effects: {
@@ -2723,14 +2795,12 @@ function getWeekPhase(
         retention: 5,
         mode: "guided",
       },
-      assessment: existingAssessment
-        ? undefined
-        : {
-            id: `provincial-sprint-${week}`,
-            type: "competition",
-            title: isInstitutionMock ? "省赛冲刺机构模考" : "历年联赛真题测试",
-            subjects: ["第一模块", "第二模块", "第三模块", "第四模块", "文献阅读"],
-          },
+      assessment: {
+        id: `provincial-sprint-${week}`,
+        type: "competition",
+        title: isInstitutionMock ? "省赛冲刺机构模考" : "历年联赛真题测试",
+        subjects: ["第一模块", "第二模块", "第三模块", "第四模块", "文献阅读"],
+      },
     });
   }
 
@@ -2863,11 +2933,12 @@ function makeSupplementaryBookAction(bookId: string, mode: "browse" | "research"
   };
 }
 
-function makeSupplementaryUnlockEvent(week: number, seed: string, stats: PlayerStats): GameEvent | null {
+function makeSupplementaryUnlockEvent(week: number, seed: string, stats: PlayerStats, onCampus: boolean, atHome: boolean): GameEvent | null {
   if (week < 8 || seededUnit(`${seed}-supplementary-unlock-${week}`) >= 0.075) return null;
   const locked = supplementaryBooks.filter((book) => !stats.supplementaryBookStudy[book.id]?.unlocked);
   if (!locked.length) return null;
   const book = locked[hashSeed(`${seed}-${week}-supplementary-choice`) % locked.length];
+  if (book.id === "biological-evolution" ? !atHome : !onCampus) return null;
   return supplementaryUnlockEventForBook(book, week);
 }
 
@@ -2880,21 +2951,17 @@ function supplementaryUnlockEventForBook(
     phase: "weekly",
     label: "偶然所得 · 扩充书目",
     title: `一本不在教练书单里的${book.title}`,
-    body: ["它可能来自旧书架、群友寄来的纸箱、学长留下的资料，或一次漫无目的的检索。封面与教练常用书单格格不入，目录却正好延伸到你最近反复疑惑的地方。它不会替代基础教材，也不计入模块总掌握，却可能让你在少数理论题、实验判断或材料语境中看见更深一层。你把书翻到目录，有一章正好接在最近没弄懂的地方。"],
+    body: [supplementaryFinds[book.id].body],
     trigger: { earliestWeek: week, latestWeek: week },
     concealConsequences: true,
     choices: [
-      { id: `unlock-supplementary-${book.id}`, title: "把它加入自己的扩充书目", preview: "", result: `你掸掉封面上的灰，把${book.title}放进书架最容易拿到的位置，又在目录旁夹了一张空白索引。它不会替代当前教材，也不会被计入模块总掌握；从下周起，你可以选择简单浏览或深入研究，让其中更专门的知识影响相关题目，部分书目也会帮助对应实验判断。你在索引上记了最想先翻的那一章。`, effects: { tags: [`扩充书目:${book.id}:已解锁`] } },
-      { id: `skip-supplementary-${book.id}`, title: "暂时把线索记下来", preview: "", result: `你把${book.title}的书名、版本和发现地点记在资料索引末尾，却没有立刻把它加入本周计划。现有教材已经占满桌面，再开一条战线只会让每本书都停在前几十页。那条记录并未消失；以后再次遇到这本书或更明确的题目需求时，你仍有机会把它带回书架。合上索引后，你把原本正在看的讲义摊回桌上。`, effects: { mindset: 0.2 } },
+      { id: `unlock-supplementary-${book.id}`, title: "把它加入自己的扩充书目", preview: "", result: supplementaryFinds[book.id].take, effects: { tags: [`扩充书目:${book.id}:已解锁`] } },
+      { id: `skip-supplementary-${book.id}`, title: "先不借阅", preview: "", result: supplementaryFinds[book.id].leave, effects: { mindset: 0.2 } },
     ],
   };
 }
 
-function supplementaryUnlockDeveloperCatalog() {
-  return supplementaryBooks.map((book, index) =>
-    supplementaryUnlockEventForBook(book, 8 + index),
-  );
-}
+
 
 const learningKeys: Array<keyof GameEffect> = [
   "module1",
@@ -2925,16 +2992,6 @@ function seededUnit(value: string) {
   return (hashSeed(value) % 10000) / 9999;
 }
 
-function competitionSelfStudyFactor(origin: string) {
-  switch (origin) {
-    case "coach-family": return 1.08;
-    case "elite-school": return 1.05;
-    case "county-school": return 1.1;
-    case "top-scorer": return 0.95;
-    default: return 1;
-  }
-}
-
 function adjustedWeeklyEffects(
   actions: WeeklyAction[],
   stats: PlayerStats,
@@ -2942,13 +2999,15 @@ function adjustedWeeklyEffects(
   week: number,
   studyBoost = 0,
   originId = "",
+  cohort?: SchoolCohort,
 ) {
   const baseEfficiency = sanEfficiency(stats.san, stats.mental);
   const aptitude = competitionDraw(hashSeed(seed + "-pace-style"));
   const haste = stats.temperament?.haste ?? aptitude;
   const fatigue = Math.max(0, 60 - stats.san) / 60;
   const roll = seededUnit(`${seed}-efficiency-${week}`) * 2 - 1;
-  const fluctuation = 1 + roll * (roll < 0 ? 0.12 + fatigue * 0.18 : 0.12 + fatigue * 0.06);
+  const quiet = (stats.earplugsUntil ?? 0) >= week;
+  const fluctuation = quiet && roll < 0 ? 1 : 1 + roll * (roll < 0 ? 0.12 + fatigue * 0.18 : 0.12 + fatigue * 0.06);
   const familyLearningModifier =
     stats.familySupport >= 80
       ? 0.02
@@ -2957,6 +3016,7 @@ function adjustedWeeklyEffects(
         : stats.familySupport < 40
           ? -0.025
           : 0;
+  const regularFactor = baseEfficiency * fluctuation * (1 + studyBoost) * regularLearning(stats.schoolStudy, cohort);
   const learningFactor =
     baseEfficiency * fluctuation * (1 + studyBoost + familyLearningModifier);
   const socialFactor =
@@ -2970,9 +3030,9 @@ function adjustedWeeklyEffects(
       if (typeof raw !== "number") return;
       let adjusted = raw;
       if (raw > 0 && learningKeys.includes(key)) {
-        const originFactor = action.category === "study" ? competitionSelfStudyFactor(originId)
+        const originFactor = action.category === "study" ? competitionSelfStudyFactor(originId, stats.countyMethod)
           : originId === "top-scorer" && action.category === "regular" ? 1.15 : 1;
-        adjusted = raw * learningFactor * originFactor;
+        adjusted = raw * (key === "academics" ? regularFactor : learningFactor) * originFactor;
         if (key === "problemSpeed") {
           const drill = action.bookEffect?.mode === "practice";
           adjusted *= drill ? 0.28 + 0.82 * aptitude + 0.62 * haste : 0.72 + 0.52 * aptitude;
@@ -2992,7 +3052,7 @@ function adjustedWeeklyEffects(
     effects,
     baseEfficiency,
     fluctuation,
-    learningFactor,
+    learningFactor, regularFactor,
   };
 }
 
@@ -3033,6 +3093,7 @@ function updateBookStudy(
   competitionNeglectWeeks: number,
   selfStudyFactor = 1,
   traits?: ReturnType<typeof traitPlan>,
+  method?: CountyMethod,
 ) {
   const next = Object.fromEntries(
     Object.entries(current).map(([id, state]) => [id, { ...state }]),
@@ -3045,7 +3106,8 @@ function updateBookStudy(
     if (idleWeeks > 2) {
       const noteProtection = state.notes * 0.0002;
       const decay = Math.min(0.985, 0.955 + noteProtection);
-      state.retention = round1(Math.max(15, state.retention * decay * (traits?.rush ? 0.955 + state.notes * .00045 : 1)));
+      const retained = decay + (1 - decay) * keptRecall(method, state);
+      state.retention = round1(Math.max(15, state.retention * retained * (traits?.rush ? 0.955 + state.notes * .00045 : 1)));
       next[bookId] = state;
     }
     if (competitionNeglectWeeks >= 2) {
@@ -3091,6 +3153,7 @@ function updateBookStudy(
     state.lastStudiedWeek = week;
     next[effect.bookId] = state;
     studied.add(effect.bookId);
+    return true;
   };
 
   fixed.forEach((item) => {
@@ -3098,11 +3161,32 @@ function updateBookStudy(
       applyBookEffect(item.bookEffect, item.coachBonus ?? 1);
     }
   });
-  actions.forEach((action) => {
-    if (action.bookEffect) applyBookEffect(action.bookEffect, selfStudyFactor * (traits?.progress(action.bookEffect) ?? 1));
-  });
+  const completed = actions.filter(({ bookEffect }) =>
+    bookEffect && applyBookEffect(bookEffect, selfStudyFactor * (traits?.progress(bookEffect) ?? 1)));
+  if (method) {
+    const checked = new Set(completed.flatMap(({ bookEffect: b }) =>
+      b && (b.mode === "practice" || b.mode === "review-notes") ? [b.bookId] : []));
+    for (const id of checked) {
+      const last = current[id].lastStudiedWeek;
+      if (last > 0 && last < week) next[id].spacedChecks = (current[id].spacedChecks ?? 0) + 1;
+    }
+  }
+  return { next, studied, completed };
+}
 
-  return { next, studied };
+// 成绩贴出后只在接下来的两周里抽开场。后面的节点靠上一件事衔接，
+// 不必每一步都刚考完月考，但不能离开常规课堂后还被叫去看班级排名。
+function recentlySatMonthly(week: number, records: WeekRecord[]) {
+  return records.some(record => record.week < week && record.week >= week - 2 &&
+    record.moments?.some(moment => moment.kind === "assessment" && moment.title === "学校月考"));
+}
+
+function schoolStoryFits(id: string, recentMonthly: boolean, phase?: WeekPhase) {
+  if (!id.startsWith("chain-school-exam-")) return true;
+  if (phase && (phase.isLeave || phase.isTraining || !phase.fixed.some(item => item.title === "五天常规课程"))) return false;
+  if (id === "chain-school-exam-01") return recentMonthly;
+  if (id === "chain-school-exam-05") return phase?.fixed.some(item => item.assessment?.title === "学校期中考试") ?? false;
+  return true;
 }
 
 function findWeeklyEvent(
@@ -3116,18 +3200,25 @@ function findWeeklyEvent(
   retiredRivalIds: string[],
   narrativeMemories: NarrativeMemory[],
   familyProfileKey: KeepsakeFamilyKey = "open",
-  hasCompletedMonthlyExam = false,
+  recentMonthly = false,
   isMilitaryWeek = false,
   currentTrainingName?: string,
+  schoolPhase?: WeekPhase,
+  contact?: ContactWindow,
 ) {
   const pool = [...weeklySocialEvents, ...linkedWeeklyEvents, ...causalLifeEvents];
   const eligible = pool.filter((event) => {
       const trigger = event.trigger;
       if (resolved.includes(event.id)) return false;
+      if (contact) {
+        if (event.id === "rival-study-invite" && !contact.online) return false;
+        if (/^chain-slack-0[46]$/.test(event.id) && !contact.canSneak && !contact.informal && !contact.holiday) return false;
+        if (event.id === "chain-meals-06" && !contact.canSneak && !contact.online) return false;
+      }
       if (event.phase === "exam") return false;
       if (!stats.experimentUnlocked && trigger.requiresLab) return false;
     if (isMilitaryWeek && (event.id === "quiz-collapse" || event.id.startsWith("chain-practice-") || event.id.startsWith("chain-school-exam-"))) return false;
-    if (event.id.startsWith("chain-school-exam-") && !hasCompletedMonthlyExam) return false;
+    if (!schoolStoryFits(event.id, recentMonthly, schoolPhase)) return false;
       const mentionedRival = rivalMentionedBy(event);
       if (mentionedRival && retiredRivalIds.includes(mentionedRival.id))
         return false;
@@ -3235,6 +3326,14 @@ function findWeeklyEvent(
       ? makeTrainingRoutineEvent(week, seed)
       : makeRoutineEvent(week, seed);
   const candidates = probabilistic;
+  // A conversation left open for weeks has a better claim on a free evening
+  // than a new opener. Still respect its conditions, gaps and probability roll.
+  const continuation = candidates.find(e => e.causality?.chainId === "family" && (e.causality.step ?? 0) > 1);
+  if (continuation) {
+    const prefix = `chain:family:${Number(continuation.causality?.step) - 1}:week:`;
+    const last = Number(tags.find(tag => tag.startsWith(prefix))?.slice(prefix.length));
+    if (week - last >= 5) return personalizeCausalLifeEvent(continuation, familyProfileKey);
+  }
   const ranked = [...candidates].sort((left, right) => {
     const leftScore =
       seededUnit(`${seed}-weekly-event-${week}-${left.id}`) *
@@ -3397,7 +3496,7 @@ function makeHotelEvent(attemptNumber: 1 | 2): GameEvent {
       {
         id: `hotel-parent-${attemptNumber}`,
         title: "让父母陪同，早点结束复习",
-        preview: "SAN +3 · 家庭支持 +1 · 心态 +1",
+        preview: "SAN +3 · 竞赛支持 +1 · 心态 +1",
         result: "父母把房间里的速查页收拢到桌角，没有再追问省队线，也没有临时搜来所谓押题资料。母亲确认了三遍闹钟，父亲把准考证、身份证和两支笔并排放在门边，随后主动结束话题。十点前灯便熄了，隔壁队员还在走廊讨论争议题时，你已经躺下。焦虑没有完全消失，却终于不必同时照顾一家人的期待。",
         effects: {
           san: 3,
@@ -3485,6 +3584,7 @@ function makePostExamRouteEvent(attemptNumber: 1 | 2): GameEvent {
 }
 
 function makeEvaluationDraftEvent(attempt: ProvincialAttempt): GameEvent {
+  const individual = !attempt.appealReview && attempt.appealDelta > 0;
   return {
     id: `provincial-${attempt.attemptNumber}-evaluation-draft`,
     phase: "exam",
@@ -3495,7 +3595,8 @@ function makeEvaluationDraftEvent(attempt: ProvincialAttempt): GameEvent {
       ...(familiarProvincialLine(attempt, attempt.draftScore, true)
         ? [familiarProvincialLine(attempt, attempt.draftScore, true)!]
         : []),
-      attempt.appealDelta > 0
+      individual ? "你把记下来的答案和分数明细对了两遍，有一道题还是算不拢。教练让你把题号圈出来，问要不要替你申请核分。"
+      : attempt.appealDelta > 0
         ? "你发现仍有一道题存在可以引用教材或论文反驳的空间。申诉若被接受，会对所有相关选手统一改分。"
         : "你检查了争议题，目前没有发现足以改变统一评分规则的明确证据。",
     ],
@@ -3503,13 +3604,15 @@ function makeEvaluationDraftEvent(attempt: ProvincialAttempt): GameEvent {
     choices: [
       {
         id: `appeal-${attempt.attemptNumber}`,
-        title: "整理证据，请教练提交申诉",
+        title: individual ? "请教练替我核一下这道题" : "整理证据，请教练提交申诉",
         preview:
-          attempt.appealDelta > 0
+          individual ? "申请个人核分 · SAN -3"
+          : attempt.appealDelta > 0
             ? "存在有效证据 · 可能触发统一改分 · SAN -3"
             : "证据较弱 · 仍可尝试 · SAN -3",
         result:
-          attempt.appealDelta > 0
+          individual ? "教练把你的准考证号念了一遍。你跟着核到最后一位，才把圈了题号的那张纸递过去。他把纸夹在登记表里，说等名单下来一起看。"
+          : attempt.appealDelta > 0
             ? "你把教材页码、论文图表、题干条件和推理链压缩成一页说明，逐项区分知识错误、表述歧义与自己可能的误读。教练删去情绪化措辞，又要求你补上原文截图，才以学校名义提交评议组。证据并不保证改分，但这份不同意见终于不再只是群聊里的愤怒，而成为所有相关选手都能被统一核验的正式材料。"
             : "你仍把能够找到的教材表述和答题回忆整理出来，教练看完后指出证据不足，却没有阻止你提交。材料最终被转交评议组，同时明确标注目前无法证明统一评分存在错误。你完成了申诉流程，也必须接受它很可能不会改变结果；之后的准备仍按原估分区间进行，不能把全部希望寄托在一次缺少关键依据的复核上。",
         effects: {
@@ -3536,20 +3639,36 @@ function makeEvaluationDraftEvent(attempt: ProvincialAttempt): GameEvent {
 
 function officialProvincialResult(attempt: ProvincialAttempt, storyTags: string[]) {
   const appealed = storyTags.includes(`第${attempt.attemptNumber}次省赛-提交申诉`);
-  const finalScore = competitionDisplayPoints(clampExamScore(
-    attempt.draftScore + (appealed ? attempt.appealDelta : 0), PROVINCIAL_MAX_SCORE));
-  const finalRank = rankAgainst(attempt.competitorScores, finalScore);
-  return { ...attempt, finalScore, finalRank, enteredTeam: finalRank <= attempt.teamPlaces,
+  const review = attempt.appealReview;
+  // Older saves have only the player's pre-rolled adjustment. Never reroll an
+  // existing list or invent answers for competitors missing from a legacy save.
+  const apply = appealed && (review?.accepted ?? true);
+  const finalScore = attempt.finalScore ?? leaguePoints(attempt.draftScore + (apply ? attempt.appealDelta : 0));
+  let field = attempt;
+  if (apply && review && attempt.finalScore === undefined) {
+    const competitorScores = attempt.competitorScores.map((score, i) => leaguePoints(score + (review.gains[i] ?? 0)));
+    // simulateProvincialExam appends named rivals after anonymous entrants.
+    const firstNamed = competitorScores.length - attempt.namedResults.length;
+    const namedResults = attempt.namedResults.map((row, i) => ({ ...row, score: competitorScores[firstNamed + i] }));
+    field = { ...attempt, competitorScores, namedResults };
+  }
+  const finalRank = rankAgainst(field.competitorScores, finalScore);
+  return { ...field, finalScore, finalRank, enteredTeam: finalRank <= attempt.teamPlaces,
     finalAward: provincialAward(finalRank, attempt),
-    namedResults: rankedNamedProvincialResults(attempt, finalScore) };
+    namedResults: rankedNamedProvincialResults(field, finalScore) };
 }
 
 function makeOfficialResultEvent(
   attempt: ProvincialAttempt,
   storyTags: string[],
 ): GameEvent {
-  const { finalScore, finalRank, finalAward: award, enteredTeam: entersTeam } = officialProvincialResult(attempt, storyTags);
+  const official = officialProvincialResult(attempt, storyTags);
+  const { finalScore, finalRank, finalAward: award, enteredTeam: entersTeam } = official;
+  const nearby = familiarProvincialLine(official, finalScore);
+  const review = attempt.appealReview;
   const trainedEarly = storyTags.includes(`第${attempt.attemptNumber}次省赛后-实验路线`);
+  const lastList = !entersTeam && attempt.attemptNumber === 2
+    ? faustAside("list", storyTags, e => applyStoryTextOverride(e, loadStoryTextOverrides())) : "";
   const outcomeTag = entersTeam
     ? `第${attempt.attemptNumber}次省赛-进入省队`
     : `第${attempt.attemptNumber}次省赛-${award}`;
@@ -3562,14 +3681,20 @@ function makeOfficialResultEvent(
       : `最终排名：全省第 ${finalRank} 名，${award}。`,
     body: [
       `最终有效得分 ${formatCompetitionPoints(finalScore)} / ${PROVINCIAL_MAX_SCORE}，得分率 ${formatNumber(provincialScoreRate(finalScore))}%。本届省一截止第 ${attempt.firstPrizeEnd} 名，省二截止第 ${attempt.secondPrizeEnd} 名，省三截止第 ${attempt.thirdPrizeEnd} 名。`,
-      ...(familiarProvincialLine(attempt, finalScore)
-        ? [familiarProvincialLine(attempt, finalScore)!]
-        : []),
+      ...(!review && attempt.appealDelta > 0 && storyTags.includes(`第${attempt.attemptNumber}次省赛-提交申诉`)
+        ? [`教练把核分回执递给你。复核过那道题，你的成绩比评议稿多了${formatCompetitionPoints(finalScore - attempt.draftScore)}分。`] : []),
+      ...(review && storyTags.includes(`第${attempt.attemptNumber}次省赛-提交申诉`) ? [
+        review.accepted
+          ? `第${review.question}题的那一小问，两种答案都算对。全省的卷子按新答案重算了一遍，你多了${formatCompetitionPoints(finalScore - attempt.draftScore)}分。`
+          : `你先去看第${review.question}题。评议组保留了原答案，分数没变。`,
+      ] : []),
+      ...(nearby ? [nearby] : []),
       `本届省队共 ${attempt.teamPlaces} 人。` + (entersTeam
         ? trainedEarly ? "教练把你的假条续到了国赛结束。" : "从本周起停课集训，直到国赛结束。"
         : attempt.attemptNumber === 1
           ? trainedEarly ? "这期集训到今天为止，班主任让你这周回班。" : "你还可以参加明年的联赛。"
           : "两次联赛都考完了，教练约你回校办离队手续。"),
+      ...(lastList ? [lastList] : []),
     ],
     trigger: { earliestWeek: 1, latestWeek: 104 },
     choices: [
@@ -3595,9 +3720,9 @@ function makeOfficialResultEvent(
         effects: {
           coachFavor: entersTeam ? 5 : award === "省一等奖" ? 2 : -1,
           familySupport: entersTeam
-            ? 5
+            ? 18
             : award === "省一等奖"
-              ? 1.5
+              ? 4
               : award === "省二等奖"
                 ? 0.5
                 : award === "省三等奖"
@@ -3989,7 +4114,7 @@ function makeNationalExperimentEvent(attempt: NationalAttempt, forEditor = false
     trigger: { earliestWeek: 1, latestWeek: 120 },
     choices: [{
       id: `national-experiment-finish-${attempt.attemptNumber}`, title: "到楼外的集合点找队友", preview: "",
-      result: "你走到楼外才发现手套还攥在左手里，一路忘了收。领队先点人数，又去叫排错队的那两个人。等他们回来的工夫，你把袖口卷下来，午饭时夹的那张餐券居然还在。早上来的车歇在路对面，你跟着队友往那边走，这回没人再拿着下一场的准考证。",
+      result: "你走到楼外才发现手套还攥在左手里，一路忘了收。领队先点人数，又去叫排错队的那两个人。等他们回来的工夫，你把袖口卷下来，才看见手腕上那串座位号，洗了好几遍手还在。早上来的车歇在路对面，你跟着队友往那边走，这回没人再拿着下一场的准考证。",
       effects: { san: -5, mindset: -1 },
     }],
   });
@@ -4526,42 +4651,42 @@ const retirementStageCopy: Record<
 > = {
   "before-school": {
     label: "退赛事件 · 高一开学之前",
-    title: "竞赛教室还没有真正成为日常，你已经开始怀疑是否要留下。",
+    title: "新书上的名字",
     body: [
-      "书只翻过最前面的几章，退出的成本看起来还不高。可招生时的期待、家长已经付出的信任，以及你对未知路线的想象，都让这句话很难直接说出口。",
-      "现在离开最容易追回常规，却也最难判断自己究竟是不适合，还是只是不适应。",
+      "你找家里人要了支油性笔，打算给这一摞书都写上名字。写完第一本，家里人忽然说：「后头那几本先别拆封，万一开学以后不学了呢？」",
+      "你把那支笔盖好。其实，从拿到这摞书起，你就想问这句话了。",
     ],
   },
   "early-study": {
     label: "退赛事件 · 第一轮学习中",
-    title: "进度表已经排满，但你越来越难回答自己为什么继续。",
+    title: "等我下了课再说",
     body: [
-      "你已经能听懂队里大部分术语，也开始拥有自己的笔记。退出不再只是放弃一次尝试，而是承认此前投入的时间可能不会兑换成奖项。",
-      "教练会问你是不是遇到了具体困难，家长则更关心回到常规后还能不能追上。",
+      "同班同学又来问你放学一起走不走。你把这周的安排从头看到尾，手指挪到星期五，底下还有半行小字。",
+      "「那就等你们生竞上完了再约。」你说行。等他回去，才想起来，他以为你报的这个班总共就上几个星期。",
     ],
   },
   "first-loss": {
     label: "退赛事件 · 第一次省赛失利后",
-    title: "省队名单上没有你的名字，第二次机会忽然显得格外沉重。",
+    title: "明年还报吗？",
     body: [
-      "有人劝你把第一次当作熟悉流程，也有人提醒你，继续一年意味着更深的常规缺口。",
-      "这次退赛既像止损，也像在最接近看清自身水平的时候转身。桌上的两份计划分别通向继续冲刺和尽快回班，任何一份都无法证明另一条路必然错误；真正需要回答的，是你是否愿意为第二次机会继续承担更深的常规缺口与不确定。",
+      "你把省队名单从上往下看了一遍，又按学校找了一遍。没有你的名字。回去收东西，碰到有人正把书往纸箱里装，问你要不要分一个。",
+      "「我明年还有一次。」你说。他点点头，继续往箱子里码书。过了一会儿，你捡起地上剩下的那只空纸箱，把底折好了。",
     ],
   },
   "second-team": {
     label: "退赛事件 · 第二年省队集训期",
-    title: "第二次省赛已经过线，省队集训却让“就此停下”重新变成一个现实选项。",
+    title: "队服先填多大？",
     body: [
-      "这不是一次失利后的冲动。你已经拿到了最后一次参加国赛的资格，但接下来的三个月意味着密集实验、外培、模考和几乎没有空白的作息。",
-      "教练会把退赛理解为浪费名额，家长会追问为什么偏偏走到这里才停下；队友也很难立刻理解。即使决定离开，也需要把这些关系一层层谈完。",
+      "第二次联赛的名单出来，你进了省队。集训安排一张张往下发，有人低头数着日子，问今年还能不能赶上班里的暑假补课。",
+      "轮到你填队服尺码，后面的人催你快写。你让他先填，拿着集训安排去找教练。「老师，有件事我想单独问问。」",
     ],
   },
   "after-medal": {
     label: "退赛事件 · 国赛获奖之后",
-    title: "你带着一块奖牌回来，却不确定还要不要再证明一次。",
+    title: "照片拍完了",
     body: [
-      "在别人看来，现在退出近乎不可理解：你已经走到了全国赛场，也拥有继续冲击更高名次的资本。",
-      "但只有你知道，奖牌没有自动消除疲惫。功成身退、再战一年和回归高考，都是有代价的选择。",
+      "从国赛回来，有人借你的奖牌去拍照。你帮忙把绶带抻平，拍了两张，对方把奖牌递回来，问你最想把照片发给谁。",
+      "你想起班主任。他给你发过一张全班给你加油的合照。你还有一句话想单独问他：现在回班，座位怎么排？",
     ],
   },
   "second-failure": {
@@ -4574,10 +4699,10 @@ const retirementStageCopy: Record<
   },
   "mid-course": {
     label: "退赛事件 · 学习进行中",
-    title: "没有一场明确的失败，但长期消耗本身也可能成为理由。",
+    title: "今天也照常上课",
     body: [
-      "课程、笔记、模考和常规欠账同时堆在桌面上。你不是突然讨厌生物，只是开始怀疑继续投入是否仍然值得。",
-      "中途离开不会得到一个干净的结论，反而要面对教练、家长和队友各自不同的解释。没有名单替你证明已经到了终点，也没有某次失败可以承担全部理由；你只能把长期消耗、仍然存在的兴趣和其他路线的代价同时摆出来，判断继续是否还是主动选择。",
+      "一页讲义发到手里，右上角印着「下阶段安排」。你习惯先把要交作业的日子圈出来，再抄到本子上。刚抄了两行，忽然想，自己要是不在这里，这会儿在干什么？",
+      "有个同学绕过来借笔。你把笔递过去，顺口问他知不知道，想退出竞赛的话，得先跟谁说。",
     ],
   },
 };
@@ -4686,42 +4811,36 @@ function retirementTemplate(
   if (flow.step === 0) {
     if (flow.initiatedBy && flow.initiatedBy !== "self") {
       const fromCoach = flow.initiatedBy === "coach";
+      const meeting = intervention[fromCoach ? "coach" : flow.familyKey ?? "results"];
       return {
         label: fromCoach ? "劝退事件 · 教练约谈" : "劝退事件 · 家庭施压",
-        title: fromCoach
-          ? "教练把你单独留下，问你是否还适合继续占用竞赛队资源。"
-          : "家长把近期成绩和投入摆在桌上，第一次明确要求你考虑退赛。",
-        body: [
-          fromCoach
-            ? "这不是温和的路线建议。教练反复强调队内排名、训练态度和名额，把你的困难解释成“不够投入”。"
-            : "谈话从常规成绩滑坡开始，逐渐变成对自律、前途和家庭投入的质疑。你很难只讨论竞赛本身。",
-          "你可以反驳，也可以接受进入正式协商；无论哪一种，这场谈话都会留下压力。",
-        ],
+        title: meeting.title,
+        body: [meeting.body],
         choices: [
           {
             id: "forced-retire-enter-talks",
-            title: "承认现状，进入正式协商",
-            preview: "持续两周的退赛协商开始",
-            result: "你承认目前的睡眠、常规成绩和训练状态确实无法继续被当作小波动，却没有在谈话当场答应退出。你们把退赛列入接下来两周的正式议程，约好由你整理真实时间表，家人说明底线，教练评估调整空间。问题因此不再靠一次争吵解决，也不能再被一句“下周会好”糊弄过去；你保留最终选择，同时承担提供事实和按期回应的责任。",
+            title: fromCoach ? "先问问回班的手续" : "找教练谈谈",
+            preview: "",
+            result: meeting.talk,
             action: "advance",
             effects: {
               san: fromCoach ? -5 : -4,
               mindset: -2,
-              coachFavor: fromCoach ? -6 : -1,
+              coachFavor: fromCoach ? -6 : 0,
               familySupport: fromCoach ? 0 : -3,
             },
           },
           {
             id: "forced-retire-refuse",
-            title: "明确拒绝，现在不退",
-            preview: "保留竞赛路线 · 冲突升级",
-            result: "你明确说自己现在不会退赛，也不会在一场争执里交出决定权。对方停下劝说，却没有因此认可你的选择，只把成绩单重新推到你面前，要求你对下一次结果负责。你拿回成绩单，问那明天还按原时间训练吗。对方说课照常上，又补了一句，下次出分还得把这张单子带上。",
+            title: "我还想再学一阵",
+            preview: "",
+            result: meeting.refuse,
             action: "cancel",
             effects: {
               san: -5,
               mindset: -2,
-              coachFavor: fromCoach ? -8 : -2,
-              familySupport: fromCoach ? 0 : -5,
+              coachFavor: fromCoach ? -4 : 0,
+              familySupport: fromCoach ? 0 : -2,
             },
           },
         ],
@@ -4752,29 +4871,35 @@ function retirementTemplate(
   if (flow.step === 1) {
     const { familyOpposes, coachRetains, coachHostile, peersRetain } = retirementResponses(stats);
     return {
-      label: "退赛协商 · 不是一个人的决定",
-      title: "你把想法带到了家长、教练和最熟悉的队友面前。",
+      label: "退赛协商",
+      title: "谈到回班的事",
       body: [
         familyOpposes
-          ? "家长认为现在离开会浪费已经投入的时间和资源，要求你至少给出完整的回班追赶计划。"
-          : "家长虽然担心，但更在意你是否还能承受现在的生活节奏。",
+          ? "家里人算了一遍到今天为止花在竞赛上的钱。「这些先不说。你告诉我，回班以后，空下来的晚自习准备怎么用？」"
+          : "家里人把椅子拉近了些。「先听你说。一天从早到晚怎么过的，你在家也不太讲。」",
         coachRetains
-          ? "教练没有立即批准。他列出你的进步和下一阶段安排，认为你还有继续走下去的能力。"
+          ? "教练从文件夹里抽出下一轮的安排，摊在你面前。「这几次我看你做题，总算摸着门了。再跟我学一段，行不行？」"
           : coachHostile
-            ? "教练把你的退意归结为吃不了苦，反复拿队内排名、已经投入的资源和“别人都能坚持”压你。谈话没有提供解决方案，反而像一场责任审判。"
-            : "教练没有给出明确方案，只要求你先坚持到下一次测试，再以成绩决定是否允许离队。",
+            ? "教练听到一半就把文件夹合上了。「都嫌苦。你问问外面那几个，哪个不想早点回去睡觉？」"
+            : "教练抬头看了一眼钟。「我这边得知道下次发卷子算不算你。你们商量好，给我个准话。」",
         peersRetain
-          ? "关系较近的队友明显不舍。有人说可以陪你调整计划，也有人只是反复确认你是不是一时冲动。"
-          : "队友们保持了礼貌的沉默。你忽然意识到，自己和这间教室还没有建立足够深的联系。",
+          ? "门口等着问题的队友探了个头进来。「你真要走啊？晚自习你想补哪门就补哪门，我帮你把讲的题号记下来，行不行？」"
+          : "门边几个等着问题的同学往外退了退，把门带上了。隔着门板，还听得见他们在核对页码。",
       ],
       choices: [
         {
           id: "retire-open-conversation",
-          title: "把真实原因全部说清楚",
+          title: "「先让我把话说完。」",
           preview: familyOpposes || coachRetains
             ? "可能发生激烈冲突 · 但减少长期误解"
             : "获得理解 · 进入最终决定",
-          result: "你把真正想退赛的原因全部说清：不仅是一次成绩，也包括持续失眠、对训练失去兴趣，以及回班成本不断增大的恐惧。谈话拖了很久，父母仍担心你后悔，教练也不同意你对能力的判断，没有任何人被当场说服。但争论终于围绕同一组事实展开，不再一个人谈名次、一个人谈身体、另一个人只谈投入。分歧仍在，却第一次有可能被逐项处理。",
+          result: flow.initiatedBy === "coach"
+            ? "「您叫我回来谈回班，我想先问清楚，您觉得我哪里跟不上？」教练把最近批过的作业拿出来。你听着，碰到有两题明明订正过，忍不住翻给他看。末了，你问的还是那一句：「我要是留下，下次交给您的作业，您还看吗？」"
+            : flow.initiatedBy === "family"
+              ? "「来之前说好是来问问的，刚才怎么听着，像是我已经答应回班了？」家里人张了张嘴，没接上。你从早读说起，讲到晚自习，还把上周回家怕挨骂、挑着没讲的几件事也交代了。这回，中间没人插嘴。"
+              : flow.stage === "before-school"
+                ? "「我想先知道，开学以后，普通班的同学上什么课，几时回家。我连高中一天怎么过都没试过，怎么知道自己还挤不挤得出时间？」说完这句，你才敢抬头。教练找了一张去年的课表，让你把椅子挪近点看。"
+                : "「我喜欢学生物。可我也想有一天，晚自习写完作业，别人收拾书包，我就跟着他们一块儿走。」你说到这儿，发现大人都在等你说下一个理由。你在裤子上蹭了蹭手心。「就这个。我想了好一阵了。」",
           action: "advance",
           effects: {
             san:
@@ -4790,9 +4915,9 @@ function retirementTemplate(
         },
         {
           id: "retire-write-plan",
-          title: "先拿出回班追赶计划，再谈退赛",
+          title: "摊开课表，一起算算时间",
           preview: "常规积累 +8 · SAN -2 · 冲突较小",
-          result: "你没有只说“退赛后会好好学”，而是拿出班级课程表，标出已经断层的章节、可以求助的老师和第一轮补课节点。家人逐项追问时间，教练也提醒回班并不会自动追回排名。那张并不轻松的计划让谈话从情绪争执变成现实方案：退赛的代价第一次被看清，也因此不再被简单理解成逃跑；你需要证明的，是这条新路线确实能够开始。",
+          result: "你把一周的晚自习抄在纸上，先排数学，再排英语。写到星期四，家里人指着空白处问：「那每天学校布置的作业，你打算什么时候写？」你咬着笔帽看了半天，把原先写的「每天一套卷」划掉，改成先去找数学老师，问清楚下周要用哪本练习册。",
           action: "advance",
           effects: {
             academics: 8,
@@ -4803,9 +4928,13 @@ function retirementTemplate(
         },
         {
           id: "retire-back-down",
-          title: "面对挽留，暂时收回申请",
+          title: "「我还是先留下。」",
           preview: "取消退赛 · SAN -2 · 心态 -1",
-          result: "面对教练和队友的挽留，你暂时收回申请，答应按新的训练安排再坚持一段时间。大家明显松了口气，空出来的座位也被重新留给你；可最初促使你提出退赛的疲惫、常规课缺口或家庭压力并没有随一句答应消失。你为关系和可能性多留了一扇门，也需要警惕这段缓冲不要重新变成无限延期、只能靠忍耐维持的旧状态。",
+          result: peersRetain
+            ? "你拉开门，刚才那位还等在外面。听见你说留下，他从口袋里摸出半截铅笔：「那你要补课的时候，把本子搁我桌上。说好了啊，我只记题号，你自己去问。」你说好。他又问了一遍：「真不走了？」"
+            : coachRetains
+              ? "教练把笔递过来，让你自己在下一轮安排上填名字。签完你才发现，别人的名字都是打印的，只有你这一行，字写大了，最后一笔落在格子外面。"
+              : "「下次发卷子，算我一个。」你听见自己说。教练在人数那儿画了一笔，朝门外喊了声「下一位」。等着问题的同学一拥而入，你和家里人只好把剩下的话留到走廊上说。",
           action: "cancel",
           effects: { san: -2, mindset: -1, coachFavor: 1 },
         },
@@ -4814,17 +4943,17 @@ function retirementTemplate(
   }
   return {
     label: "退赛协商 · 最终决定",
-    title: "所有意见都已经听过，最后仍需要你亲自确认。",
+    title: "下周的讲义",
     body: [
-      "留下不会保证下一次成功，离开也不会让常规缺口立刻消失。",
-      "确认退赛后将进入回班、高三、强基与高考流程；这段竞赛经历也会继续影响最终录取和成年后的生活。班主任把回班的课表发了过来，竞赛组还在问下周要不要给你留一份讲义。你可以今天给两边一个答复。",
+      "竞赛组要去文印室印下周的讲义，负责数份数的同学过来问你：「还印你那份吗？」",
+      "班主任也在等你的答复。他让你想好了就去办公室找他，今天还来得及把晚自习的名单改过来。",
     ],
     choices: [
       {
         id: "retire-confirm-final",
         title: "仍然决定退赛",
         preview: "结束竞赛路线 · 进入“您已退赛”页面",
-        result: "你仍然决定退赛，并按流程交回公共资料、取消后续报名。最后一次整理竞赛教室的位置时，你把队伍共用的讲义留在架上，只将写满批注的笔记和几张有纪念意义的卷子装进书包。有人劝你再想一晚，你却知道这次不是赌气离场。走廊尽头的训练声仍在继续，你带走了属于自己的部分，也接受以后不会再以参赛者身份坐回这里。",
+        result: "「不用了。」你跟着他走到文印室，跟里面的老师说，往后也不用给自己印了。回去收书时，你把借来的资料一一还掉。班主任在办公室里给你腾出一把椅子，翻开点名册。「晚自习你原来坐哪一组来着？」",
         action: "retire",
         effects: {
           academics: 2,
@@ -4854,6 +4983,10 @@ function retirementEvent(flow: RetirementFlow, stats: RetirementStats, scene = r
   const clusterKey = `developer-retirement-${suffix}`;
   let id = clusterKey;
   let variantLabel: string | undefined;
+  if (pressure && flow.initiatedBy === "family") {
+    if (flow.familyKey && flow.familyKey !== "results") id += "-" + flow.familyKey;
+    variantLabel = familyProfiles.find(p => p.key === (flow.familyKey ?? "results"))?.label;
+  }
   if (flow.step === 1 && flow.stage !== "second-failure") {
     const { familyOpposes, coachRetains, coachHostile, peersRetain } = retirementResponses(stats);
     // The original catalog exposed only this one combination. Using its ID
@@ -4871,7 +5004,7 @@ function retirementEvent(flow: RetirementFlow, stats: RetirementStats, scene = r
     archive: { category: "离队与退赛", group: pressure ? "家长与教练劝退" : retirementStageCopy[flow.stage].label,
       clusterKey, variantLabel, order: flow.step },
     trigger: { earliestWeek: 1, latestWeek: 104 }, concealConsequences: true,
-    choices: scene.choices.map(({ action: _action, ...choice }) => choice),
+    choices: scene.choices.map(({ id, title, preview, result, effects }) => ({ id, title, preview, result, effects })),
   };
 }
 
@@ -4887,165 +5020,14 @@ function retirementScene(flow: RetirementFlow, stats: RetirementStats, names: Re
   };
 }
 
-function retirementDeveloperCatalog(): GameEvent[] {
-  const entries: GameEvent[] = [];
-  const base = { familySupport: 34, coachFavor: 3, peerFavor: 9 };
-  for (const stage of Object.keys(retirementStageCopy) as RetirementStage[]) {
-    entries.push(retirementEvent({ stage, step: 0 }, base));
-    if (stage === "second-failure") {
-      entries.push(retirementEvent({ stage, step: 1 }, base));
-    } else {
-      for (const familySupport of [72, 34]) {
-        for (const coachFavor of [18, 10, 3]) {
-          for (const peerFavor of [34, 9]) {
-            entries.push(retirementEvent({ stage, step: 1 }, { familySupport, coachFavor, peerFavor }));
-          }
-        }
-      }
-    }
-    entries.push(retirementEvent({ stage, step: 2 }, base));
-  }
-  for (const initiatedBy of ["family", "coach"] as const) {
-    entries.push(retirementEvent({ stage: "mid-course", step: 0, initiatedBy }, base));
-  }
-  return entries;
-}
 
-function pageFlowDeveloperCatalog(seed: string): GameEvent[] {
-  const events = new Map<string, GameEvent>();
-  const add = (event: GameEvent | null | undefined) => {
-    if (event) events.set(event.archive?.variantKey ? `${event.id}::${event.archive.variantKey}` : event.id, event);
-  };
 
-  for (let variant = 0; variant < 60 && events.size < 3; variant += 1) {
-    add(makeRoutineEvent(1, `${seed}-developer-routine-${variant}`));
-  }
-  for (let variant = 0; variant < 60; variant += 1) {
-    add(makeTrainingRoutineEvent(1, `${seed}-developer-training-routine-${variant}`));
-  }
 
-  const provincial = (attemptNumber: 1 | 2, enteredTeam: boolean): ProvincialAttempt => ({
-    attemptNumber,
-    examWeek: attemptNumber === 1 ? 45 : 97,
-    maxScore: PROVINCIAL_MAX_SCORE,
-    rawScore: enteredTeam ? 138 : 104,
-    estimateLow: enteredTeam ? 132 : 98,
-    estimateHigh: enteredTeam ? 144 : 110,
-    estimateRankLow: enteredTeam ? 3 : 150,
-    estimateRankHigh: enteredTeam ? 12 : 260,
-    draftScore: enteredTeam ? 138 : 104,
-    draftRank: enteredTeam ? 6 : 198,
-    appealDelta: enteredTeam ? 2 : 0,
-    participants: 1200,
-    firstPrizeEnd: 90,
-    secondPrizeEnd: 260,
-    thirdPrizeEnd: 520,
-    teamPlaces: 12,
-    competitionStrength: 1,
-    competitorScores: enteredTeam ? [150, 146, 144, 142, 140] : [150, 146, 142, 138, 134, 130, 126, 122, 118, 114, 110, 108, 106, 105],
-    namedResults: [],
-    breakdown: [
-      { name: "第一模块", score: 36, maxScore: 40, rate: 90, correct: 18, total: 20 },
-      { name: "第二模块", score: 34, maxScore: 40, rate: 85, correct: 17, total: 20 },
-      { name: "第三模块", score: 32, maxScore: 40, rate: 80, correct: 16, total: 20 },
-      { name: "第四模块", score: 30, maxScore: 40, rate: 75, correct: 15, total: 20 },
-    ],
-    finalScore: enteredTeam ? 140 : 104,
-    finalRank: enteredTeam ? 6 : 198,
-    enteredTeam,
-    finalAward: enteredTeam ? "省一等奖" : "省二等奖",
-  });
-  const provincialOne = provincial(1, true);
-  const provincialTwo = provincial(2, false);
-  for (const attempt of [provincialOne, provincialTwo]) {
-    add(makeHotelEvent(attempt.attemptNumber));
-    add(makePostExamRouteEvent(attempt.attemptNumber));
-    add(makeEvaluationDraftEvent(attempt));
-    add(makeOfficialResultEvent(attempt, []));
-    add(makeNationalCampChoiceEvent(attempt.attemptNumber));
-    add(makeNationalOpeningEvent(attempt.attemptNumber, seed));
-  }
-
-  const national = (attemptNumber: 1 | 2, qualified: boolean): NationalAttempt => ({
-    attemptNumber,
-    theoryWeek: attemptNumber === 1 ? 58 : 110,
-    participants: 600,
-    theoryRaw: qualified ? 82 : 58,
-    theoryT: qualified ? 61 : 45,
-    theoryRank: qualified ? 118 : 310,
-    qualifiedForExperiment: qualified,
-    experimentScores: qualified
-      ? ["细胞生物学", "植物学", "动物学", "生态学"].map((name, index) => ({ name, score: 72 - index * 3 }))
-      : [],
-    experimentT: qualified ? 58 : 0,
-    finalScore: qualified ? 58.9 : 45,
-    finalRank: qualified ? 132 : null,
-    medal: qualified ? "金牌" : "银牌",
-    namedResults: [],
-  });
-  for (const number of [1, 2] as const) {
-    add(makeHotelEvent(number));
-    add(makeNationalEveEvent(number, national(number, true).theoryWeek));
-    add(makeNationalOpeningEvent(number, seed));
-    for (const qualified of [true, false]) {
-      const attempt = national(number, qualified);
-      add(makeTheoryNightEvent(attempt, true));
-      add(makeNationalRestEvent(attempt, true));
-      add(makeNationalAwardEvent(attempt, true));
-      if (qualified) {
-        add(makeNationalListRevisionEvent(attempt));
-        add(makeNationalExperimentEvent(attempt, true));
-      }
-    }
-  }
-  for (const rival of allPossibleRivals.filter(({ scope }) => scope === "school-peer")) {
-    const identity = { id: rival.id, name: "{NPC}" };
-    add(makeForcedBreakupFarewell(identity, "meeting", 1));
-    add(makeForcedBreakupFarewell(identity, "exposed", 1));
-  }
-
-  const sampleStats = {
-    familySupport: 55,
-    coachFavor: 12,
-    peerFavor: 25,
-    san: 58,
-  } as PlayerStats;
-  const calendar = calendarFor(2026, 1);
-  for (const boundary of ["civil", "closed"] as const) {
-    add(observedDeparture("school", boundary, "template", 1, "{NPC}"));
-    add(observedDeparture("province", boundary, "template", 1, "{NPC}"));
-  }
-  // 编辑器目录不依赖某一个种子碰巧抽到哪些家庭场景：每个独立场景 × 4 种家长
-  // 都显式生成，运行中的随机节奏仍由 makeFamilyWeeklyEvent 自己控制。
-  for (let sceneIndex = 0; sceneIndex < familyWeeklySceneCatalog.length; sceneIndex += 1) {
-    for (const profile of familyProfiles) {
-      add(
-        makeFamilyWeeklyEvent(
-          8 + sceneIndex,
-          seed,
-          profile,
-          sampleStats,
-          ["第1次省赛-进入省队"],
-          [],
-          sceneIndex,
-        ),
-      );
-    }
-  }
-  for (let week = 1; week <= 120; week += 1) {
-    for (const profile of familyProfiles) {
-      add(makeFamilyCheckpointEvent(week, seed, profile, sampleStats, ["第1次省赛-进入省队", "第2次省赛-进入省队", "关系:示例:正式恋爱"], [], calendar));
-    }
-    add(makeExternalDepartureEvent(week, seed, [], []));
-    add(makeTeammateDepartureEvent(week, seed, 12, 12, [], calendar, {}, [],));
-  }
-  return [...events.values()];
-}
 
 function closeEnoughToAsk(relation: DeepRelationship, week: number) {
   if (relation.route === "broken-up" || relation.route === "strained" ||
       relation.estrangement >= 24 || relation.tension >= 35 || relation.conflict >= 30 ||
-      (relation.lastMeaningfulWeek > 0 && week - relation.lastMeaningfulWeek > 12)) return false;
+      (relation.lastMeaningfulWeek > 0 && availableSilence(relation, week, relation.lastMeaningfulWeek) > 12)) return false;
   const close = relation.route === "dating" || relation.route === "friend" || relation.route === "crush";
   return close ? relation.bond >= 34 && relation.trust >= 16 :
     relation.bond >= 46 && relation.trust >= 25 && relation.meaningfulInteractions >= 4;
@@ -5343,6 +5325,7 @@ function makeFamilyWeeklyEvent(
   resolvedEvents: string[],
   forcedSceneIndex?: number,
   recentAssessment = false,
+  online = false,
 ): GameEvent | null {
   if (forcedSceneIndex === undefined) {
     if (targetWeek < 8 || targetWeek % 7 !== hashSeed(`${seed}-family-rhythm`) % 7)
@@ -5359,11 +5342,12 @@ function makeFamilyWeeklyEvent(
   );
   const eligibleFamilyScenes = forcedSceneIndex === undefined
     ? familyWeeklySceneCatalog.filter((candidateScene) => {
+        if (resolvedEvents.includes(`family-weekly-${candidateScene.key}-${profile.key}`)) return false;
         if (candidateScene.key === "score-shot") return recentAssessment;
         if (candidateScene.key === "training-bill") return preparingForNational || /外培/.test(storyTags.join(" ")) && ((targetWeek >= 11 && targetWeek <= 16) || (targetWeek >= 26 && targetWeek <= 33));
         if (candidateScene.key === "teacher-note") return stats.regularNeglectWeeks >= 1;
         if (candidateScene.key === "fever-bag") return stats.san <= 54;
-        if (candidateScene.key === "late-chat") return hasImportantRelationship || stats.peerFavor >= 38;
+        if (candidateScene.key === "late-chat") return online && (hasImportantRelationship || stats.peerFavor >= 38);
         return true;
       })
     : familyWeeklySceneCatalog;
@@ -5376,7 +5360,7 @@ function makeFamilyWeeklyEvent(
   const { title, body, key: sceneKey } = scene;
   const id = `family-weekly-${sceneKey}-${profile.key}`;
   if (resolvedEvents.includes(id)) return null;
-  const positive = preparingForNational || stats.familySupport >= 48;
+  const rebuilding = stats.familyBond < 48;
   const script = scene.variants[profile.key];
   return {
     id,
@@ -5388,7 +5372,12 @@ function makeFamilyWeeklyEvent(
     visualNovel: true,
     archive: { category: "家庭与教练", group: "家庭日常谈话", clusterKey: `family-weekly-${sceneKey}`, variantKey: profile.key, variantLabel: profile.label, order: sceneIndex + 1, timingNote: "第 8 周后，每隔约七周进入一次家庭事件判定；具体周次随人生种子错开" },
     trigger: { earliestWeek: targetWeek, latestWeek: targetWeek },
-    choices: script.choices.map((choice, index) => ({ id: `family-${sceneKey}-${profile.key}-${index + 1}`, title: choice.title, preview: "", result: choice.result, effects: { ...choice.effects, familySupport: round1((choice.effects.familySupport ?? 0) * (positive ? 1.12 : 1) * profile.volatility), tags: [`家庭谈话:${profile.key}:${sceneKey}`] } })),
+    choices: script.choices.map((choice, index) => {
+      const support = choice.effects.familySupport ?? 0;
+      const factor = support > 0 ? (rebuilding ? 1.2 : 1) : profile.volatility;
+      return { id: `family-${sceneKey}-${profile.key}-${index + 1}`, title: choice.title, preview: "", result: choice.result,
+        effects: { ...choice.effects, familySupport: round1(support * factor), tags: [`家庭谈话:${profile.key}:${sceneKey}`] } };
+    }),
   };
 }
 
@@ -5651,6 +5640,9 @@ export default function Home() {
   const [openingResolved, setOpeningResolved] = useState(false);
   const [week, setWeek] = useState(1);
   const [schedule, setSchedule] = useState<WeeklyAction[]>([]);
+  const [runningPlan, setRunningPlan] = useState<RunningPlan | null>(null);
+  const [planReport, setPlanReport] = useState<{ reason: string; from: number; until: number; changes: GameEffect } | null>(null);
+  const planPause = planReport?.reason ?? "";
   const [playerStats, setPlayerStats] = useState<PlayerStats | null>(null);
   const [weekRecords, setWeekRecords] = useState<WeekRecord[]>([]);
   const [currentWeekMoments, setCurrentWeekMoments] = useState<WeekMoment[]>([]);
@@ -5735,6 +5727,7 @@ export default function Home() {
   const [allowanceRequestOpen, setAllowanceRequestOpen] = useState(false);
   const [allowanceChoice, setAllowanceChoice] = useState<string | null>(null);
   const [allowanceRequestCount, setAllowanceRequestCount] = useState(0);
+  const [allowanceWeeks, setAllowanceWeeks] = useState<number[]>([]);
   const [hasSave, setHasSave] = useState(false);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
   const [saveManagerOpen, setSaveManagerOpen] = useState(false);
@@ -5753,8 +5746,8 @@ export default function Home() {
   >({});
   const [achievementOpen, setAchievementOpen] = useState(false);
   const [selectedAchievementId, setSelectedAchievementId] = useState<string | null>(null);
-  const [achievementToast, setAchievementToast] =
-    useState<AchievementDefinition | null>(null);
+  const [achievementQueue, setAchievementQueue] = useState<AchievementDefinition[]>([]);
+  const achievementToast = achievementQueue[0];
   const [achievementHydrated, setAchievementHydrated] = useState(false);
   // Only an announced result can grant medals and training-team rewards.
   const announcedNationals = useMemo(() => nationalAttempts.filter(attempt =>
@@ -5769,41 +5762,48 @@ export default function Home() {
   const [mistakeBook, setMistakeBook] = useState<Record<string, MistakeRecord>>({});
   const [mistakeBookOpen, setMistakeBookOpen] = useState(false);
 
-  const selected = origins.find((origin) => origin.id === selectedId) ?? origins[0];
+  const selected = useMemo(() => {
+    const template = origins.find(origin => origin.id === selectedId) ?? origins[0];
+    const stats = template.stats;
+    // Independent, centred draws. Family circumstances and starting resources are still the origin's.
+    const spread = (key: string, width: number) => {
+      const draw = (i: number) => competitionDraw(hashSeed([seed, template.id, "entry", key, i].join(":")));
+      return Math.round((draw(0) + draw(1) - 1) * width);
+    };
+    return { ...template, bondOffset: spread("home", 6), stats: { ...stats,
+      familySupport: stats.familySupport + spread("support", 8),
+      resilience: stats.resilience + spread("mind", 5), san: stats.san + spread("san", 4),
+      social: stats.social + spread("social", 4), academics: stats.academics + spread("academic", 3),
+    } };
+  }, [seed, selectedId]);
 
   const generated = useMemo(() => {
     const base = hashSeed(`${seed}-${selected.id}`);
-    const firstYear = 2027 + (base % 2);
+    const firstYear = firstExamYearFor(base);
     const schoolIndex =
       selected.id === "county-school"
         ? 4
         : selected.id === "elite-school"
           ? 0
-          : (base >>> 5) % schoolNames.length;
+          : (base >>> 5) % schoolProfiles.length;
+    const intake = schoolCohort(schoolIndex, hashSeed(seed + "-school-intake"));
     const supportIndex = clamp(
-      Math.floor((selected.stats.familySupport + ((base >>> 8) % 17) - 8) / 20),
+      Math.floor(selected.stats.familySupport / 20),
       0,
       supportLabels.length - 1,
     );
 
     return {
       firstYear,
-      school: schoolNames[schoolIndex],
+      school: schoolProfiles[schoolIndex].name,
       schoolTeamSize:
         selected.id === "elite-school"
           ? 18 + ((base >>> 9) % 7)
           : selected.id === "county-school"
             ? 6 + ((base >>> 9) % 7)
             : 10 + ((base >>> 9) % 11),
-      schoolParticipants: 620 + ((base >>> 13) % 481),
-      schoolAcademicStrength:
-        selected.id === "elite-school"
-          ? 0.72
-          : selected.id === "county-school"
-            ? 0.5
-            : selected.id === "top-scorer"
-              ? 0.64
-              : 0.59,
+      schoolParticipants: intake.participants,
+      schoolCohort: intake,
       ...provinceFieldProfile(base),
       reimbursement: clamp(
         selected.stats.schoolSupport - 18 + ((base >>> 19) % 31),
@@ -5819,6 +5819,8 @@ export default function Home() {
     };
   }, [seed, selected]);
 
+  const campus = schoolIllustration(generated.school);
+  // Keep the storage namespace fixed for the lifetime of this tab, even after a URL change.
   const saveKey = "shengjing-rensheng-save-v1";
   const autoSaveKey = "shengjing-rensheng-autosave-v1";
   // v2 discards the old draft-rank based provincial achievements that could be
@@ -5826,7 +5828,7 @@ export default function Home() {
   const achievementKey = "shengjing-rensheng-achievements-v2";
   const endingArchiveKey = "shengjing-rensheng-ending-archive-v1";
   const manualSaveKeys = Array.from({ length: 10 }, (_, index) =>
-    index === 0 ? saveKey : `shengjing-rensheng-save-v1-slot-${index + 1}`,
+    index === 0 ? saveKey : `${saveKey}-slot-${index + 1}`,
   );
   const makeSaveData = () => ({
     version: 1,
@@ -5883,6 +5885,7 @@ export default function Home() {
     allowanceRequestOpen,
     allowanceChoice,
     allowanceRequestCount,
+    allowanceWeeks,
     postCareerInput,
     postCareerState,
     lowSanHistory,
@@ -5937,19 +5940,23 @@ export default function Home() {
     }
   };
 
+  const readLocalCareer = (preferLatest: boolean, slotIndex?: number) => {
+    const manualRaws = manualSaveKeys.map((key) => window.localStorage.getItem(key));
+    const autoRaw = window.localStorage.getItem(autoSaveKey);
+    return preferLatest ? latestCareerSave([...manualRaws, autoRaw], playableCareerSave)
+      : slotIndex === undefined ? (manualRaws.find((candidate) => playableCareerSave(candidate)) ?? autoRaw)
+      : manualRaws[slotIndex];
+  };
   const loadGame = (preferLatest = false, slotIndex?: number) => {
     try {
-      const manualRaws = manualSaveKeys.map((key) => window.localStorage.getItem(key));
-      const autoRaw = window.localStorage.getItem(autoSaveKey);
-      const raw = preferLatest ? latestCareerSave([...manualRaws, autoRaw], playableCareerSave)
-        : slotIndex === undefined ? (manualRaws.find((candidate) => playableCareerSave(candidate)) ?? autoRaw)
-        : manualRaws[slotIndex];
-      const data = playableCareerSave(raw);
+      const data = playableCareerSave(readLocalCareer(preferLatest, slotIndex));
       if (!data) {
         setSaveNotice("没有找到能读取的存档。");
         return;
       }
       setSelectedId(data.selectedId);
+      setRunningPlan(null);
+      setPlanReport(null);
       setSeed(data.seed);
       setName(data.name);
       setPlayerGender(data.playerGender ?? "female");
@@ -5975,6 +5982,7 @@ export default function Home() {
             retention: round1(clamp(state.retention ?? 100)),
             lectureSessions: Math.min(book.maxLectureSessions, Math.max(0, state.lectureSessions ?? 0)),
             lastStudiedWeek: Math.max(0, state.lastStudiedWeek ?? 0),
+            spacedChecks: Math.max(0, Math.min(data.week, state.spacedChecks ?? 0)),
           }];
         }),
       ) as Record<string, BookStudyState>;
@@ -5990,6 +5998,8 @@ export default function Home() {
       ) as Record<string, SupplementaryBookState>;
       setPlayerStats({
         ...data.playerStats,
+        countyMethod: data.selectedId === "county-school" ? countyMethod(data.playerStats.countyMethod, loadedBookStudy) : undefined,
+        familyBond: data.playerStats.familyBond ?? 62,
         mental: normalizeMentalDevelopment(data.playerStats.mental, data.playerStats.mindset),
         examMemory: normalMemory(data.playerStats.examMemory, data.week),
         temperament: character(data.seed, data.playerStats.temperament),
@@ -6025,7 +6035,20 @@ export default function Home() {
       const loadedResolvedEvents: string[] = data.resolvedEvents ?? [];
       const loadedTags = restoreNationalTheoryTags(data.storyTags ?? [], loadedNationalAttempts, loadedResolvedEvents);
       const loadedRivals = rivalsForSeed(data.seed);
-      const loadedProvincialAttempts: ProvincialAttempt[] = (data.provincialAttempts ?? []).map(normalizeProvincialAttemptScoreScale);
+      // Legacy saves only know a personal adjustment. Limit it after scale
+      // conversion, and only until this particular list has been confirmed.
+      const needsLegacyReview = (a: ProvincialAttempt) => !a.appealReview && a.finalScore == null &&
+        a.finalRank == null && a.enteredTeam == null && !a.finalAward &&
+        !loadedResolvedEvents.includes(`provincial-${a.attemptNumber}-official-result`) &&
+        !loadedTags.includes(`第${a.attemptNumber}次省赛-最终名单确认`);
+      const loadLeague = (saved: ProvincialAttempt) => {
+        const a = normalizeProvincialAttemptScoreScale(saved);
+        if (needsLegacyReview(a)) {
+          a.appealDelta = competitionDisplayPoints(Math.max(0, a.appealDelta ?? 0), PROVINCIAL_POINTS_PER_QUESTION);
+        }
+        return a;
+      };
+      const loadedProvincialAttempts: ProvincialAttempt[] = (data.provincialAttempts ?? []).map(loadLeague);
       const loadedRelationships = Object.fromEntries(
         loadedRivals
           .filter((rival) => rival.scope.startsWith("school") || data.rivalRelationships?.[rival.id])
@@ -6044,6 +6067,22 @@ export default function Home() {
       const loadScene = (saved?: GameEvent | null) => {
         const event = restoreNationalFlowEvent(saved ?? null, loadedNationalAttempts, loadedResolvedEvents, loadedContacts);
         if (!event) return null;
+        if (event.id.startsWith("chain-school-exam-")) {
+          const origin = origins.find(item => item.id === data.selectedId) ?? origins[0];
+          const year = firstExamYearFor(hashSeed(`${data.seed}-${origin.id}`));
+          const phase = getWeekPhase(data.week, origin.stats.schoolSupport, calendarFor(year, data.week), loadedTags);
+          const recent = data.pendingAssessment?.title === "学校月考" || data.deferredAssessment?.title === "学校月考" ||
+            recentlySatMonthly(data.week, data.weekRecords ?? []);
+          if (!schoolStoryFits(event.id, recent, phase)) return null;
+        }
+        const league = event.id.match(/^provincial-([12])-(evaluation-draft|official-result)$/);
+        if (league) {
+          const attempt = loadedProvincialAttempts.find(a => a.attemptNumber === Number(league[1]));
+          if (attempt && needsLegacyReview(attempt) && attempt.appealDelta > 0) {
+            return league[2] === "evaluation-draft" ? makeEvaluationDraftEvent(attempt)
+              : makeOfficialResultEvent(attempt, loadedTags);
+          }
+        }
         const aftermath = event.id.match(/^provincial-([12])-named-aftermath-/);
         if (aftermath) {
           const attempt = loadedProvincialAttempts.find(a => a.attemptNumber === Number(aftermath[1]));
@@ -6056,9 +6095,14 @@ export default function Home() {
             ?? attempt?.namedResults.find(r => r.name === event.textVariables?.NPC);
           if (row && standingContact(row, loadedContacts) !== "private") return null;
         }
+        if (event.id.startsWith("couple-")) {
+          const partner = loadedRivals.find(r => event.id.endsWith("-" + r.id));
+          if (!partner || !canTalk(loadedRelationships[partner.id])) return null;
+        }
         const rival = loadedRivals.find(r => event.id.startsWith(`bondstory-${r.id}-`));
         const valid = rival ? restoreRelationshipEvent(event, relationshipCandidate(rival, data.seed), {
           playerGender: data.playerGender ?? "female", relationships: data.rivalRelationships ?? {},
+          storyTags: loadedTags, returned: regularReturnWeek(loadedTags) !== undefined,
         }) : event;
         return valid && removeLegacyMemoryPrelude(valid);
       };
@@ -6089,9 +6133,7 @@ export default function Home() {
       setLastChocolateWeek(data.lastChocolateWeek ?? 0);
       const loadedPendingAssessment = data.pendingAssessment?.provincialAttempt
         ? (() => {
-            const migrated = normalizeProvincialAttemptScoreScale(
-              data.pendingAssessment.provincialAttempt,
-            );
+            const migrated = loadLeague(data.pendingAssessment.provincialAttempt);
             return {
               ...data.pendingAssessment,
               provincialAttempt: migrated,
@@ -6118,7 +6160,8 @@ export default function Home() {
       setNationalAttempts(loadedNationalAttempts);
       // The list result and the message itself are two distinct save points.
       // Neither should open the eligibility dialog before the message is answered.
-      const awaitingMessage = secondStandingsMessage(loadedEvent) || secondStandingsMessage(nextScene);
+      const awaitingMessage = [loadedEvent, nextScene].some(scene =>
+        secondStandingsMessage(scene) || scene?.id.startsWith("why-again-miss-"));
       const savedFlow: RetirementFlow | null = data.retirementFlow ?? null;
       if (secondExitDue(loadedTags) && savedFlow?.stage !== "second-failure") {
         setRetirementFlow(awaitingMessage ? null : eligibilityExit(data.week));
@@ -6148,10 +6191,12 @@ export default function Home() {
       setAllowanceRequestOpen(data.allowanceRequestOpen ?? false);
       setAllowanceChoice(data.allowanceChoice ?? null);
       setAllowanceRequestCount(data.allowanceRequestCount ?? 0);
+      setAllowanceWeeks(Array.isArray(data.allowanceWeeks) ? data.allowanceWeeks.filter(Number.isInteger) : []);
       setPostCareerInput(data.postCareerInput ?? null);
       setPostCareerState(normalizePostCareerSave(data.postCareerState ?? null));
       setLowSanHistory({ ...freshLowSanHistory(), ...data.lowSanHistory });
-      const restoredAchievements = { ...(data.unlockedAchievements ?? {}) };
+      const restoredAchievements = restoredCollection(data.unlockedAchievements);
+      setAchievementQueue([]);
       const restoredTags: string[] = data.storyTags ?? [];
       if (!restoredTags.some((tag) => tag.endsWith("省赛-进入省队"))) {
         delete restoredAchievements["province-upset"];
@@ -6159,7 +6204,7 @@ export default function Home() {
       if (!restoredTags.some((tag) => tag.endsWith("省赛-省一等奖"))) {
         delete restoredAchievements["province-one"];
       }
-      setUnlockedAchievements(current => ({ ...restoredAchievements, ...current }));
+      setUnlockedAchievements(current => mergeBadges(current, restoredAchievements));
       setMistakeBook(data.mistakeBook ?? {});
       setRealQuestionMode(data.realQuestionMode ?? false);
       setRealQuestionSession(restoreRealQuestionSession(data.realQuestionSession, loadedPendingAssessment?.id));
@@ -6182,8 +6227,7 @@ export default function Home() {
       const raw = window.localStorage.getItem(achievementKey);
       const parsed = raw && JSON.parse(raw);
       if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-        setUnlockedAchievements(Object.fromEntries(Object.entries(parsed).filter(
-          (entry): entry is [string, string] => typeof entry[1] === "string")));
+        setUnlockedAchievements(current => mergeBadges(restoredCollection(parsed), current));
       }
     } catch {
       // 成就元数据损坏时从空记录开始，不影响主存档。
@@ -6191,14 +6235,14 @@ export default function Home() {
     try {
       const rawArchive = window.localStorage.getItem(endingArchiveKey);
       const archive = rawArchive && JSON.parse(rawArchive);
-      if (Array.isArray(archive)) setEndingArchive(archive.filter(item =>
-        typeof item?.id === "string" && typeof item.endingTitle === "string"));
+      if (Array.isArray(archive)) setEndingArchive(restoredEndings(archive));
     } catch {
       // 档案损坏不影响当前游戏。
     }
     setAchievementHydrated(true);
   });
   useEffect(() => afterCommit(() => hydrateLocalData()), []);
+
 
   const archiveEnding = useEffectEvent(() => {
     if (screen !== "postcareer" || postCareerState?.stage !== "ending" || !postCareerState.ending)
@@ -6230,23 +6274,40 @@ export default function Home() {
   });
   useEffect(() => afterCommit(() => archiveEnding()), [screen, postCareerState, postCareerInput, seed, name]);
 
-  const persistCollection = useEffectEvent((key: string, collection: object) => {
-    if (!Object.keys(collection).length) return;
-    try { window.localStorage.setItem(key, JSON.stringify(collection)); }
-    catch { setSaveNotice("成就或结局记录未能写入浏览器。"); }
+  const persistCollection = useEffectEvent((key: string) => {
+    const failed = () => setSaveNotice("成就或结局记录未能写入浏览器。");
+    if (key === achievementKey) {
+      syncCollection(key, unlockedAchievements, (raw, local) => mergeBadges(restoredCollection(raw), local),
+        merged => setUnlockedAchievements(current => mergeBadges(merged, current)), failed);
+    } else if (key === endingArchiveKey) {
+      syncCollection(key, endingArchive, (raw, local) => mergeEndings(restoredEndings(raw), local),
+        merged => setEndingArchive(current => mergeEndings(merged, current)), failed);
+    }
   });
   useEffect(() => {
-    if (achievementHydrated) return afterCommit(() => persistCollection(achievementKey, unlockedAchievements));
-  }, [achievementHydrated, unlockedAchievements]);
+    if (!achievementHydrated) return;
+    const receive = (event: StorageEvent) => {
+      if (event.key && event.newValue !== null) persistCollection(event.key);
+    };
+    window.addEventListener("storage", receive);
+    return () => window.removeEventListener("storage", receive);
+  }, [achievementHydrated]);
   useEffect(() => {
-    if (achievementHydrated) return afterCommit(() => persistCollection(endingArchiveKey, endingArchive));
-  }, [achievementHydrated, endingArchive]);
+    if (achievementHydrated) return afterCommit(() => persistCollection(achievementKey));
+  }, [achievementHydrated, unlockedAchievements, achievementKey]);
+  useEffect(() => {
+    if (achievementHydrated) return afterCommit(() => persistCollection(endingArchiveKey));
+  }, [achievementHydrated, endingArchive, endingArchiveKey]);
 
+  // Don't spend the display interval behind a modal, recap or treasure animation.
+  const showAchievement = screen === "postcareer" || (screen === "week" && careerTab === "planner" &&
+    !pendingEvent && !pendingWeekReview && !eventResultNotice && !pendingAssessment && !pendingHealthAbsences.length &&
+    !retirementFlow && !saveManagerOpen && !achievementOpen && !runningPlan && !allowanceRequestOpen);
   useEffect(() => {
-    if (!achievementToast) return;
-    const timer = window.setTimeout(() => setAchievementToast(null), 2800);
+    if (!achievementToast || !showAchievement) return;
+    const timer = window.setTimeout(() => setAchievementQueue(queue => queue.slice(1)), 2800);
     return () => window.clearTimeout(timer);
-  }, [achievementToast]);
+  }, [achievementToast, showAchievement]);
 
   const activeSan = screen === "postcareer" && postCareerState?.stage !== "ending" ? postCareerState?.san
     : screen === "week" ? pendingWeekReview?.sanAfter ?? playerStats?.san : undefined;
@@ -6272,20 +6333,35 @@ export default function Home() {
     }} />;
 
   const checkAchievements = useEffectEvent(() => {
-    if (!playerStats || achievementToast) return;
+    if (!playerStats) return;
     if (!["week", "postcareer"].includes(screen)) return;
-    if (screen === "week" && (pendingEvent || pendingAssessment || retirementFlow))
-      return;
-    const moduleAverage =
-      (playerStats.module1 +
-        playerStats.module2 +
-        playerStats.module3 +
-        playerStats.module4) /
-      4;
-    const enteredTeamWithLowAverage = [1, 2].some(
-      (attempt) =>
-        storyTags.includes(`第${attempt}次省赛-进入省队`) && (provincialAttempts.find(a => a.attemptNumber === attempt)?.masteryAtExam ?? moduleAverage) < 65,
-    );
+    // Put every earned book in the cabinet immediately. A notification can wait;
+    // the record cannot, especially if another story or autosave is coming.
+    const found = pendingEvent?.hunt ? treasureBoard(seed + pendingEvent.id, pendingEvent.hunt).found : [];
+    const lastSheetOpen = pendingWeekReview?.findStory?.effects.tags?.includes("treasure:poetry") &&
+      !pendingWeekReview.findStoryRead;
+    const earned: AchievementDefinition[] = treasureAchievements.filter(a => !unlockedAchievements[a.id] &&
+      (found.includes(a.item) || storyTags.includes(treasureTag + a.item)));
+    if (!unlockedAchievements[narcissusAchievement.id] && !lastSheetOpen && readToLastSheet(storyTags)) {
+      earned.push(narcissusAchievement);
+    }
+    if (earned.length) {
+      const acquired = new Date().toISOString();
+      const awards = Object.fromEntries(earned.map(a => {
+        const book = treasureAchievements.find(b => b.id === a.id);
+        const prefix = book ? "tag-week:" + treasureTag + book.item + ":" : "treasure:week:";
+        const original = book ? storyTags.find(t => t.startsWith(prefix))
+          : weekRecords.find(record => record.findStory?.effects.tags?.includes("treasure:poetry"))?.week;
+        const when = typeof original === "number" ? original : Number(original?.slice(prefix.length));
+        return [a.id, acquired + "|" + (Number.isSafeInteger(when) && when > 0 && when <= week ? when : week)];
+      }));
+      setUnlockedAchievements(current => ({ ...awards, ...current }));
+      setAchievementQueue(queue => [...earned, ...queue]);
+    }
+    if (pendingEvent?.hunt) return;
+    const enteredTeamWithLowAverage = [1, 2].some(attempt =>
+      storyTags.includes(`第${attempt}次省赛-进入省队`) &&
+      (provincialAttempts.find(a => a.attemptNumber === attempt)?.masteryAtExam ?? Infinity) < 65);
     const conditions: Record<string, boolean> = {
       ...campusAchievementConditions(storyTags),
       ...traitAchievementConditions(storyTags),
@@ -6362,14 +6438,13 @@ export default function Home() {
     conditions.faust = achievementDefinitions
       .filter((achievement) => achievement.id !== "faust")
       .every((achievement) => Boolean(unlockedAchievements[achievement.id]));
-    const unlocked = achievementDefinitions.find(
-      (achievement) =>
-        conditions[achievement.id] && !unlockedAchievements[achievement.id],
-    );
-    if (!unlocked) return;
-    const acquired = `${new Date().toISOString()}|${week}`;
-    setUnlockedAchievements((current) => ({ ...current, [unlocked.id]: acquired }));
-    setAchievementToast(unlocked);
+    const unlocked = achievementDefinitions.filter(a => conditions[a.id] && !unlockedAchievements[a.id]);
+    if (!unlocked.length) return;
+    const acquired = new Date().toISOString();
+    const awards = Object.fromEntries(unlocked.map(a => [a.id, acquired + "|" + (a.id === "baka-nine"
+      ? lowMasteryEntry(provincialAttempts, storyTags)?.examWeek ?? week : week)]));
+    setUnlockedAchievements(current => ({ ...awards, ...current }));
+    setAchievementQueue(queue => [...queue, ...unlocked]);
   });
   useEffect(() => afterCommit(() => checkAchievements()), [
     achievementToast,
@@ -6377,6 +6452,7 @@ export default function Home() {
     activeTeamSize,
     announcedNationals,
     weekRecords,
+    pendingWeekReview,
     currentWeekUses,
     chocolateStreak,
     nationalAttempts,
@@ -6444,6 +6520,8 @@ export default function Home() {
   };
 
   const startCareer = () => {
+    setRunningPlan(null);
+    setPlanReport(null);
     const startingUnlocked = regularUnlockedScore(1);
     setPlayerStats({
       module1: 0,
@@ -6465,11 +6543,14 @@ export default function Home() {
       temperament: character(seed),
       mental: normalizeMentalDevelopment(undefined, selected.stats.resilience),
       academics: round1(startingUnlocked * (selected.stats.academics / 100)),
+      schoolStudy: { foundation: selected.stats.academics, practice: [] },
+      countyMethod: selected.id === "county-school" ? countyMethod() : undefined,
       san: selected.stats.san,
       pocketMoney: selected.stats.pocketMoney,
       coachFavor: 0,
       peerFavor: 10,
       familySupport: selected.stats.familySupport,
+      familyBond: initialBond(generated.familyProfile.key) + selected.bondOffset,
       regularNeglectWeeks: 0,
       competitionNeglectWeeks: 0,
       slackDependence: 0,
@@ -6547,6 +6628,7 @@ export default function Home() {
     setAllowanceRequestOpen(false);
     setAllowanceChoice(null);
     setAllowanceRequestCount(0);
+    setAllowanceWeeks([]);
     setPostCareerInput(null);
     setPostCareerState(null);
     setSelectedSupplementaryBookId(null);
@@ -6554,7 +6636,7 @@ export default function Home() {
     setRealQuestionSession(null);
     setMistakeBook({});
     setAchievementOpen(false);
-    setAchievementToast(null);
+    setAchievementQueue([]);
     setScreen("week");
   };
 
@@ -6580,7 +6662,7 @@ export default function Home() {
     setOpeningResolved(true);
     setEventResultNotice({
       title: openingEvent.title,
-      illustration: "summer-corridor",
+      illustration: campus,
       choice: choice.title,
       result: choice.result,
       motion: eventStoryMotion(openingEvent.id),
@@ -6591,6 +6673,10 @@ export default function Home() {
   const calendar = calendarFor(generated.firstYear, week);
   const returnedAt = regularReturnWeek(storyTags);
   const regularSchoolOnly = returnedAt !== undefined;
+  const supportFromTalk = regularSchoolOnly || !playerStats ? 0 :
+    round1(clamp((90 - playerStats.familySupport) / 48, 0, 1.2));
+  const withFamilyPreview = (action: WeeklyAction): WeeklyAction => action.id === "family-time"
+    ? { ...action, effects: { ...action.effects, familySupport: supportFromTalk } } : action;
   const ordinaryCalendar = regularSchoolWeek(calendar.start, calendar.weekStart);
   const weekPhase = getWeekPhase(
     week,
@@ -6598,8 +6684,14 @@ export default function Home() {
     calendar,
     storyTags,
   );
+  const hideClassContacts = regularSchoolOnly && !ordinaryCalendar.inClass;
+  const away = !regularSchoolOnly && weekPhase.isTraining;
+  const plannerScene: Illustration = away ? "campus-evening" :
+    !ordinaryCalendar.inClass || week % 4 === 0 ? seasonalScene(calendar.weekStart) :
+    week % 4 === 2 ? classroom(campus) : campus;
   const activeMobileActionCategory = weekPhase.isTraining && mobileActionCategory === "regular"
-    ? "recovery" : regularSchoolOnly && ["study", "experiment"].includes(mobileActionCategory)
+    ? "recovery" : hideClassContacts && mobileActionCategory === "relationship"
+      ? "regular" : regularSchoolOnly && ["study", "experiment"].includes(mobileActionCategory)
       ? "regular" : mobileActionCategory;
   const usedTime = schedule.reduce((total, action) => total + action.cost, 0);
   const activePartnerEntry = Object.entries(rivalRelationships).find(
@@ -6629,8 +6721,10 @@ export default function Home() {
     };
     const ordinaryScene = earlyLowSanScene(history, context) ?? lowSanCheckIn(history, context);
     const scene = urgent ?? (regularSchoolOnly ? regularSchoolHealthScene(ordinaryScene, ordinaryCalendar.inClass) : ordinaryScene);
-    if (!scene) return;
-    const event = makeLowSanEvent(scene, week, lowSanHistory, healthContacts(rivalRelationships, seed));
+    const event = scene ? makeLowSanEvent(scene, week, lowSanHistory, healthContacts(rivalRelationships, seed))
+      : treasureWeek(calendar.weekStart, generated.firstYear,
+        ordinaryCalendar.inClass && (regularSchoolOnly || !weekPhase.isTraining) && playerStats.san > 34, resolvedEvents);
+    if (!event) return;
     const timer = window.setTimeout(() => {
       if (urgent) { setQueuedEvent(null); setRetirementFlow(null); setSchedule([]); }
       setPendingEvent((current) => urgent ? event : current ?? event);
@@ -6640,22 +6734,42 @@ export default function Home() {
   }, [screen, openingResolved, playerStats, pendingWeekReview, pendingEvent, pendingAssessment, deferredAssessment,
     eventResultNotice, queuedEvent, retirementFlow, saveManagerOpen, allowanceRequestOpen, lowSanHistory, week, seed,
     weekPhase.isTraining, calendar.firstSchoolWeek, generated.familyProfile.key, rivalRelationships, pendingHealthAbsences,
-    regularSchoolOnly, ordinaryCalendar.inClass]);
-  const relationshipTimeCost = activePartnerEntry && week % 2 === 0 ? 1 : 0;
+    regularSchoolOnly, ordinaryCalendar.inClass, resolvedEvents, calendar.weekStart, generated.firstYear]);
+  const phone = phoneProfile(seed, selected.id, generated.familyProfile.key);
+  const windowsAt = (at: number, inClass: boolean, phase: WeekPhase) => contactWindow(phone, {
+    week: at, inClass, leave: phase.isLeave, training: phase.isTraining,
+    nationals: phase.fixed.some(item => item.assessment?.id.startsWith("national-theory-")), returned: regularSchoolOnly, tags: storyTags,
+  });
+  const access = windowsAt(week, ordinaryCalendar.inClass, weekPhase);
+  const activeRival = activePartnerEntry && rivals.find(r => r.id === activePartnerEntry[0]);
+  const partnerUnavailable = activeRival && access.channel(activeRival) === "closed";
+  const relationshipTimeCost = activePartnerEntry && activeRival && canTalk(activePartnerEntry[1]) && !partnerUnavailable &&
+    (week % 2 === 0 || activePartnerEntry[1].missedWindows?.last === week) &&
+    weekPhase.freePoints + weeklyBonusPoints > 0 && lowSanAllowsAction(playerStats?.san ?? 100, "relationship") ? 1 : 0;
+  const reservedTime = relationshipTimeCost ? activePartnerEntry : undefined;
+  const chosenTime = reservedTime?.[1].plannedTime?.week === week ? reservedTime[1].plannedTime.choice : undefined;
   const beforeConsultation = Math.max(
     0,
     weekPhase.freePoints + weeklyBonusPoints - relationshipTimeCost,
   );
   const requiredConsultation = lowSanConsultationTime(lowSanHistory, week, beforeConsultation);
-  const available = beforeConsultation - (requiredConsultation?.points ?? 0);
+  const afterConsultation = beforeConsultation - (requiredConsultation?.points ?? 0);
+  const watchedReplay = afterConsultation > 0 && storyTags.includes(`tag-week:comm:replay:${week}`);
+  const available = afterConsultation - (watchedReplay ? 1 : 0);
   const weeklyChallenge = traitPlan(storyTags, weekPhase, available, schedule,
     regularSchoolOnly || !lowSanAllowsAction(playerStats?.san ?? 100, "regular") || Boolean(requiredConsultation), week, seed);
   const totalFreePoints = available - weeklyChallenge.cost;
   const remainingTime = totalFreePoints - usedTime;
   const exhaustionBlocks = (action: WeeklyAction) => !lowSanAllowsAction(playerStats?.san ?? 100, action.category);
   const blockedPlan = schedule.some(exhaustionBlocks);
-  const canSettleWeek = remainingTime === 0 && !blockedPlan && (playerStats?.san ?? 100) > 0;
+  const seniorActive = regularSchoolOnly && ordinaryCalendar.gradeThree && screen === "week";
+  const seniorDue = seniorActive && seniorStageDue(calendar.start.getFullYear(), calendar.weekStart,
+    postCareerState?.stage ?? "return");
+  const canSettleWeek = remainingTime === 0 && !blockedPlan && !seniorDue && !ordinaryCalendar.fastTrack && (playerStats?.san ?? 100) > 0;
   const weekExams = weekPhase.fixed.flatMap((item) => item.assessment ? [item.assessment] : []);
+  const canPlayBadminton = storyTags.includes(treasureTag + "racket") && !storyTags.includes("treasure:gone:racket") &&
+    ordinaryCalendar.inClass && !weekPhase.isTraining && !weekPhase.isLeave && !weekExams.length &&
+    !requiredConsultation && (playerStats?.san ?? 0) > 34;
   const weekHealthAbsences = playerStats ? healthExamAbsences(weekExams, week, playerStats.san, playerStats.mindset, healthExamExcuses) : [];
   const fixedThisWeek: WeekPhase["fixed"] = weekPhase.fixed.map((item, index) => {
     if (item.assessment && weekHealthAbsences.some(({ id }) => id === item.assessment?.id)) {
@@ -6681,6 +6795,7 @@ export default function Home() {
     return item;
   });
   fixedThisWeek.push(...weeklyChallenge.fixed);
+  if (watchedReplay) fixedThisWeek.push({ title: "班赛回放", cost: 1, effects: {} });
   const mayBookConsultation = Boolean(playerStats && !requiredConsultation && !weekPhase.isTraining &&
     (playerStats.san <= 46 || lowSanHistory.diagnosisWeek !== undefined) &&
     (lowSanHistory.lastConsultation ?? -2) < week - 1);
@@ -6787,8 +6902,10 @@ export default function Home() {
     if (privateContactBlocked(action, rivalRelationships)) return;
     if (!playerStats || exhaustionBlocks(action) || (regularSchoolOnly && !regularActionAllowed(action))) return;
     if (requiresLoan(action, weeklyChallenge.blockedModules)) return;
+    if (action.id === "family-time" && schedule.some(item => item.id === action.id)) return;
+    if (action.id === badmintonAction.id && (!canPlayBadminton || schedule.some(item => item.id === action.id))) return;
     if (action.id === "psychology-consultation" && (!mayBookConsultation || schedule.some((item) => item.id === action.id))) return;
-    let plannedAction = action;
+    let plannedAction = withFamilyPreview(action);
     if (action.id === "slack-off") {
       const scheduledSlack = schedule.filter(
         (item) => item.id === "slack-off",
@@ -6840,7 +6957,7 @@ export default function Home() {
       return;
     if (plannedAction.id.startsWith("rival-study-")) {
       const rival = rivals.find(item => plannedAction.id === `rival-study-${item.id}`);
-      if (!rival) return;
+      if (!rival || access.channel(rival) === "closed") return;
       if (plannedAction.category === "study" && (!rival.scope.startsWith("school-") || retiredRivalIds.includes(rival.id))) {
         plannedAction = makeRivalStudyAction({ ...rival, name: relationshipName(rival.id) }, true);
       }
@@ -6883,7 +7000,16 @@ export default function Home() {
     setStoreNotice(`「${item.name}」已放进抽屉 · −¥${price}`);
   };
 
+  const drinkReserved = currentWeekUseWeek === week && currentWeekUses["reserved-drink"] === 1 &&
+    (inventory["energy-drink"] ?? 0) > 0;
+  const drinkSaving = drinkReserved && playerStats ? Math.min(4, round1(schedule.reduce((sum, action) => {
+    if (action.category !== "study" && action.category !== "regular") return sum;
+    return sum + Math.max(0, -(action.effects.san ?? 0));
+  }, 0) * mindsetSanCostMultiplier(playerStats.mindset, playerStats.mental) / 2)) : 0;
+  const quietWeeks = Math.max(0, (playerStats?.earplugsUntil ?? 0) - week + 1);
   const itemUseBlockReason = (item: ShopItem) => {
+    if (item.id === "earplugs" && quietWeeks) return "还剩 " + quietWeeks + " 周";
+    if (drinkReserved && item.id === "energy-drink") return "本周已预留";
     const usedThisWeek =
       currentWeekUseWeek === week ? (currentWeekUses[item.id] ?? 0) : 0;
     const weeklySingleUse = [
@@ -6900,8 +7026,7 @@ export default function Home() {
     return "";
   };
 
-  const consumeShopItem = (item: ShopItem) => {
-    if (!playerStats || screen !== "week" || !item.consumable || (inventory[item.id] ?? 0) <= 0 || itemUseBlockReason(item)) return;
+  const takeFromDrawer = (item: ShopItem) => {
     setInventory((current) => {
       const next = { ...current };
       const remaining = Math.max(0, (current[item.id] ?? 0) - 1);
@@ -6909,7 +7034,23 @@ export default function Home() {
       else next[item.id] = remaining;
       return next;
     });
-    const updated = applyEffects(playerStats, item.effects ?? {});
+  };
+
+  const consumeShopItem = (item: ShopItem) => {
+    if (!playerStats || screen !== "week" || !item.consumable || (inventory[item.id] ?? 0) <= 0 || itemUseBlockReason(item)) return;
+    if (item.id === "energy-drink") {
+      setCurrentWeekUses(current => ({ ...(currentWeekUseWeek === week ? current : {}), "reserved-drink": 1 }));
+      setCurrentWeekUseWeek(week);
+      const message = "已预留蓝罐 · 按本周最终学习安排结算";
+      setStoreNotice(message);
+      return message;
+    }
+    takeFromDrawer(item);
+    const previousChocolates = lastChocolateWeek === week - 1 ? chocolateStreak : 0;
+    const updated = applyEffects(playerStats, item.id === "chocolate"
+      ? { san: (item.effects?.san ?? 2) - Math.min(2, previousChocolates) * .5 }
+      : item.effects ?? {});
+    if (item.id === "earplugs") updated.earplugsUntil = week + 3;
     setPlayerStats(updated);
     if (item.bonusActionPoints) {
       setWeeklyBonusPoints((current) =>
@@ -6940,6 +7081,7 @@ export default function Home() {
     const points = Math.min(2 - weeklyBonusPoints, item.bonusActionPoints ?? 0);
     const boost = Math.min(0.25 - weeklyStudyBoost, item.learningBoost ?? 0);
     const change = [effectPreview(actualEffectChanges(playerStats, updated)),
+      item.id === "earplugs" && "持续至第 " + (week + 3) + " 周",
       points > 0 && `行动点+${points}`, boost > 0 && `学习效率+${Math.round(boost * 100)}%`,
     ].filter(Boolean).join(" · ");
     const message = `已使用「${item.name}」${change ? " · " + change : ""}`;
@@ -6947,7 +7089,7 @@ export default function Home() {
     return message;
   };
 
-  const enterPostCareer = (
+  const makePostInput = (
     stats: PlayerStats,
     retired: boolean,
     retirementLabel?: string,
@@ -6961,13 +7103,15 @@ export default function Home() {
       name,
       lifeMemories: narrativeMemories.map(({ eventId, week: memoryWeek, choiceId, tags }) => ({ eventId, week: memoryWeek, choiceId, tags })),
       lifeTags: [...storyTags],
+      seniorThread: drawSeniorThread(seededUnit(`${seed}-senior-story`), storyTags),
       lowSanHistory: lowSanHistory.diagnosisWeek !== undefined || lowSanHistory.exit ? lowSanHistory : undefined,
       originId: selected.id,
-      originAcademic: selected.stats.academics,
+      originAcademic: stats.schoolStudy?.foundation ?? selected.stats.academics,
       retiredWeek: returnedAt ?? week,
       retired,
       retirementLabel,
       regularSchoolCompleted: completedRegularSchool,
+      schoolPractice: completedRegularSchool && regularSchoolOnly ? stats.schoolStudy?.practice : undefined,
       academics: stats.academics,
       reasoning: stats.reasoning,
       biologyMastery:
@@ -6976,7 +7120,7 @@ export default function Home() {
       san: stats.san,
       mindset: stats.mindset,
       social: stats.social,
-      familySupport: stats.familySupport,
+      familySupport: stats.familyBond, // High-school finals use the family relationship, never permission to train.
       familyProfileKey: generated.familyProfile.key,
       coachFavor: stats.coachFavor,
       peerFavor: stats.peerFavor,
@@ -7022,13 +7166,43 @@ export default function Home() {
           };
         }),
     };
+    return input;
+  };
+  const openPost = (input: PostCareerInput, state: PostCareerState) => {
     setPostCareerInput(input);
-    setPostCareerState(createPostCareer(input));
+    setPostCareerState(state);
     setSchedule([]);
     setPendingEvent(null);
     setPendingAssessment(null);
     setPendingHealthAbsences([]);
     setScreen("postcareer");
+  };
+
+  const enterPostCareer = (...args: Parameters<typeof makePostInput>) => {
+    const input = makePostInput(...args);
+    openPost(input, createPostCareer(input));
+  };
+
+  const startSeniorFall = () => {
+    const autumn = Math.max(week, weekOfDate(calendar.start, monthMonday(calendar.start.getFullYear() + 2, 9)));
+    setStoryTags(current => [...new Set([...current, regularReturnTag(autumn), "senior:finished"])]);
+    setWeek(autumn);
+    setCareerTab("planner");
+    setMobilePlannerPanel("activities");
+    setMobileActionCategory("regular");
+    setEventChoice(null);
+    setQueuedEvent(null);
+    setDeferredAssessment(null);
+    setRealQuestionMode(false);
+    setRealQuestionSession(null);
+    setWeeklyBonusPoints(0);
+    setWeeklyStudyBoost(0);
+    setHealthExamExcuses([]);
+    setSchedule([]);
+    setPendingEvent(null);
+    setPendingAssessment(null);
+    setPendingHealthAbsences([]);
+    setScreen("week");
   };
 
   const startRegularReturn = (stats: PlayerStats, label: string) => {
@@ -7079,11 +7253,12 @@ export default function Home() {
     },
   ];
 
+  const recentRequests = allowanceWeeks.filter(w => week - w < 6 && week >= w);
   const allowanceProjection = (
     option: (typeof allowanceOptions)[number],
     stats: PlayerStats,
   ) => {
-    const repetitionMultiplier = Math.min(1.8, 1 + allowanceRequestCount * 0.1);
+    const repetitionMultiplier = Math.min(1.8, 1 + recentRequests.length * 0.1);
     const originChance =
       selected.id === "wealthy-family"
         ? 0.14
@@ -7095,8 +7270,8 @@ export default function Home() {
     return {
       supportCost: round1(option.baseSupportCost * repetitionMultiplier),
       successChance: clamp(
-        0.38 + stats.familySupport / 130 - option.amount / 520 -
-          allowanceRequestCount * 0.06 + originChance +
+        0.38 + stats.familyBond / 130 - option.amount / 520 -
+          recentRequests.length * 0.06 + originChance +
           (1 - generated.familyProfile.moneyFactor) * 0.08,
         0.15,
         0.94,
@@ -7128,15 +7303,19 @@ export default function Home() {
     ));
     setEventChoice(null);
     setAllowanceRequestCount((current) => current + 1);
+    setAllowanceWeeks([...recentRequests, week]);
     setAllowanceRequestOpen(false);
     setAllowanceChoice(null);
   };
 
   const settleWeek = () => {
     if (!playerStats || !canSettleWeek) return;
+    setPlanReport(null);
     const competitionLoad = schedule.filter((action) => action.category === "study").reduce((total, action) => total + action.cost, 0);
     const plannedStudyLoad = competitionLoad + schedule.filter((action) => action.category === "regular").reduce((total, action) => total + action.cost, 0);
-    const plannedRest = schedule.some((action) => action.id === "recovery");
+    const restPoints = schedule.reduce((total, action) => total + (action.id === "recovery" ? action.cost : 0), 0);
+    const plannedRest = restPoints > 0;
+    const studyLoads = lowSanStudyLoads(plannedStudyLoad, competitionLoad, totalFreePoints);
     const schoolAssessment = fixedThisWeek.find((item) => item.assessment?.type === "school")?.assessment;
     const assessmentItem = fixedThisWeek.find((item) => item.assessment?.type === "competition")
       ?? fixedThisWeek.find((item) => item.assessment);
@@ -7148,6 +7327,7 @@ export default function Home() {
       week,
       weeklyStudyBoost + relationshipLearningBoost(rivalRelationships),
       selected.id,
+      generated.schoolCohort,
     );
     const fixedEffects = fixedThisWeek.reduce<GameEffect>((total, item) => {
       effectLabels.forEach(([key]) => {
@@ -7156,7 +7336,7 @@ export default function Home() {
           const adjustedAmount =
             amount > 0 && learningKeys.includes(key)
               ? amount *
-                adjusted.learningFactor *
+                (key === "academics" ? adjusted.regularFactor : adjusted.learningFactor) *
                 (item.coachBonus ?? 1)
               : key === "san" && amount < 0
                 ? amount * mindsetSanCostMultiplier(playerStats.mindset, playerStats.mental)
@@ -7169,8 +7349,28 @@ export default function Home() {
       return total;
     }, requiredConsultation ? { san: 3, mindset: 3 } : {});
     const scheduledEffects = adjusted.effects;
+    const findStory = playerStats.san > 34 && !weekHealthAbsences.length && !requiredConsultation &&
+      (regularSchoolOnly || !weekPhase.isTraining) && !assessmentItem
+      ? treasureMoment({
+          tags: storyTags, week, regularSchoolOnly, campus: ordinaryCalendar.inClass,
+          inClass: ordinaryCalendar.inClass && (regularSchoolOnly || !weekPhase.isLeave),
+          actions: schedule.map(a => a.id), study: plannedStudyLoad > 0,
+          entomology: !!playerStats.supplementaryBookStudy.entomology?.unlocked &&
+            schedule.some(action => action.supplementaryBookEffect?.bookId === "entomology"),
+          resultsOut: calendar.weekStart.getMonth() !== 5 || calendar.weekStart.getDate() >= 24,
+        }, e => applyStoryTextOverride(e, loadStoryTextOverrides())) : undefined;
+    if (drinkSaving > 0) scheduledEffects.san = round1((scheduledEffects.san ?? 0) + drinkSaving);
+    const talkedAtHome = schedule.some(action => action.id === "family-time");
+    if (talkedAtHome) {
+      scheduledEffects.familyBond = 2.5;
+      scheduledEffects.familySupport = supportFromTalk;
+    }
     const effects = { ...fixedEffects };
-    if (activePartnerEntry) {
+    if (findStory) for (const [key] of effectLabels) {
+      const amount = findStory.effects[key];
+      if (typeof amount === "number") effects[key] = (effects[key] as number ?? 0) + amount;
+    }
+    if (activePartnerEntry && !partnerUnavailable) {
       effects.san = round1((effects.san ?? 0) - 0.4);
     }
     effectLabels.forEach(([key]) => {
@@ -7218,7 +7418,11 @@ export default function Home() {
       mental: playerStats.mental,
       netSanChange: beforeExamEffects.san,
       rested: plannedRest,
-      studyActions: schedule.filter((action) => action.category === "study").length,
+      studyActions: schedule.filter(action => action.category === "study" || (regularSchoolOnly && action.category === "regular")).length,
+      regularPlan: regularSchoolOnly ? {
+        studyPoints: plannedStudyLoad, freePoints: totalFreePoints, restPoints,
+        heavy: studyLoads.heavy, senior: ordinaryCalendar.gradeThree,
+      } : undefined,
       assessment: Boolean(assessmentItem),
       onLeave: weekPhase.isLeave,
       ordinarySchool,
@@ -7237,7 +7441,7 @@ export default function Home() {
     nextStats.temperament = habits.temperament;
     nextStats.mindset = round1(clamp(nextStats.mindset + habits.mood));
     effects.san = round1((effects.san ?? 0) + development.passiveRecovery);
-    nextStats.regularNeglectWeeks = schedule.some(
+    nextStats.regularNeglectWeeks = weekPhase.isLeave || !ordinaryCalendar.inClass || weekPhase.isTraining || schedule.some(
       (action) => action.category === "regular",
     )
       ? 0
@@ -7249,33 +7453,10 @@ export default function Home() {
     const officialExamWeek = /^(provincial-\d+$|national-theory-)/.test(assessmentItem?.assessment?.id ?? "");
     nextStats.competitionNeglectWeeks = officialExamWeek ? playerStats.competitionNeglectWeeks
       : guidedTraining || regularSchoolOnly || competitionLoad > 0 ? 0 : playerStats.competitionNeglectWeeks + 1;
-    const isNationalPreparationWeek =
-      (storyTags.includes("第1次省赛-进入省队") &&
-        week > calendar.firstExamWeek &&
-        week <= calendar.firstNationalWeek) ||
-      (storyTags.includes("第2次省赛-进入省队") &&
-        week > calendar.secondExamWeek &&
-        week <= calendar.secondNationalWeek);
-    if (
-      !isNationalPreparationWeek &&
-      week % 2 === 0 &&
-      nextStats.regularNeglectWeeks >= 4
-    ) {
-      const regularTrustLoss =
-        (generated.familyProfile.key === "anxious" ? 0.55 : 0.35) *
-        generated.familyProfile.volatility;
-      nextStats.familySupport = round1(
-        clamp(nextStats.familySupport - regularTrustLoss),
-      );
-    }
-    if (
-      week % 3 === 0 &&
-      nextStats.competitionNeglectWeeks >= 4 &&
-      ["anxious", "results"].includes(generated.familyProfile.key)
-    ) {
-      nextStats.familySupport = round1(
-        clamp(nextStats.familySupport - 0.35 * generated.familyProfile.volatility),
-      );
+    if (!regularSchoolOnly && ordinaryCalendar.inClass && !weekPhase.isTraining && !officialExamWeek &&
+        !talkedAtHome && week >= calendar.firstSchoolWeek && week < calendar.secondExamWeek) {
+      nextStats.familySupport = round1(clamp(nextStats.familySupport - costOfWaiting(generated.familyProfile.key,
+        nextStats.familySupport, nextStats.competitionNeglectWeeks, weekPhase.isLeave)));
     }
     const slackCount = schedule.filter(
       (action) => action.id === "slack-off",
@@ -7304,6 +7485,9 @@ export default function Home() {
     nextStats.academics = round1(
       Math.min(nextStats.academics, regularUnlockedScore(week) * 1.03),
     );
+    nextStats.schoolStudy = progressSchoolStudy(playerStats.schoolStudy, selected.stats.academics,
+      schedule.map(action => action.id), adjusted.regularFactor * (selected.id === "top-scorer" ? 1.15 : 1),
+      fixedThisWeek.some(item => item.title === "五天常规课程"), weekPhase.isLeave);
     if (nextStats.san < 45) {
       const mindsetLoss =
         (45 - nextStats.san) / 14 + (nextStats.san < 25 ? 1.5 : 0);
@@ -7325,7 +7509,7 @@ export default function Home() {
       nextStats.san = round1(clamp(nextStats.san - gap * 22));
       nextStats.mindset = round1(clamp(nextStats.mindset - gap * 15));
     }
-    const selfStudyFactor = competitionSelfStudyFactor(selected.id);
+    const selfStudyFactor = competitionSelfStudyFactor(selected.id, playerStats.countyMethod);
     const selfStudyEfficiency = adjusted.learningFactor * selfStudyFactor;
     const updatedBooks = updateBookStudy(
       playerStats.bookStudy,
@@ -7336,6 +7520,7 @@ export default function Home() {
       nextStats.competitionNeglectWeeks,
       selfStudyFactor,
       weeklyChallenge,
+      playerStats.countyMethod,
     );
     const nextSupplementaryBooks = Object.fromEntries(
       Object.entries(playerStats.supplementaryBookStudy).map(([bookId, state]) => {
@@ -7396,6 +7581,10 @@ export default function Home() {
     nextStats.module3 = weightedModuleProgress(updatedBooks.next, "module3");
     nextStats.module4 = weightedModuleProgress(updatedBooks.next, "module4");
     const nextCounts = { ...actionCounts };
+    if (drinkSaving > 0) {
+      takeFromDrawer(shopItems.find(item => item.id === "energy-drink")!);
+      nextCounts["use:energy-drink"] = (nextCounts["use:energy-drink"] ?? 0) + 1;
+    }
     const incrementCount = (key: string, amount = 1) => {
       nextCounts[key] = round1((nextCounts[key] ?? 0) + amount);
     };
@@ -7421,6 +7610,7 @@ export default function Home() {
       incrementCount("competition-assessment");
     setActionCounts(nextCounts);
     const weeklyTags: string[] = [];
+    if (findStory) weeklyTags.push(...findStory.effects.tags ?? []);
     const allSlack =
       schedule.length > 0 && schedule.every((action) => action.id === "slack-off");
     const extremePractice = schedule.reduce(
@@ -7455,12 +7645,24 @@ export default function Home() {
     for (const action of schedule) {
       if (!action.id.startsWith("rival-study-")) continue;
       const id = action.id.slice("rival-study-".length);
-      if (!contacts.has(id) && rivals.some(rival => rival.id === id)) contacts.set(id, action);
+      if (!contacts.has(id) && rivals.some(rival => rival.id === id && access.channel(rival) !== "closed")) contacts.set(id, action);
+    }
+    if (selected.id === "county-school" && !regularSchoolOnly) {
+      nextStats.countyMethod = learnMethod(playerStats.countyMethod, week, updatedBooks.completed, playerStats.bookStudy, updatedBooks.next, {
+        outside: rivals.some(r => contacts.has(r.id) && !r.scope.startsWith("school-")),
+        training: weekPhase.isTraining, tags: storyTags,
+      });
     }
     const nextRelationships = Object.fromEntries(
-      [...new Set([...Object.keys(rivalRelationships), ...contacts.keys()])].map(id => [
-        id, settleRelationshipWeek(normalizeRelationship(rivalRelationships[id], seed, id), contacts.has(id), week + 1),
-      ]),
+      [...new Set([...Object.keys(rivalRelationships), ...contacts.keys()])].map(id => {
+        const together = reservedTime?.[0] === id;
+        const time = together && chosenTime;
+        const person = rivals.find(r => r.id === id);
+        const settled = settleRelationshipWeek(normalizeRelationship(rivalRelationships[id], seed, id),
+          contacts.has(id) || together, week + 1, !person || access.channel(person) !== "closed");
+        delete settled.plannedTime;
+        return [id, time ? spendTime(settled, time, week) : settled] as const;
+      }),
     );
     // Only completed plans count. Resolve the first eligible conversation
     // in the player's chosen order, never in roster or save-object order.
@@ -7484,7 +7686,7 @@ export default function Home() {
         const result = reunion.outcome === "secret-contact"
           ? remote
             ? "「明天这个点还能打吗？」你说能，听筒里有人喊吃饭，电话挂了。过了一会儿，对方发来一个句号。以前你们就拿这个当晚安。你关掉消息预览，回了一个。"
-            : "走到楼梯口，你们照旧分开走。刚拐过弯，口袋里的手机震了两下。「等我五分钟，后门。」你在小卖部门口站着，把刚买的那瓶牛奶捂热了。"
+            : "走到楼梯口，你们照旧分开走。刚拐过弯，楼梯缝里落下来一小团纸。「等我五分钟，后门。」你在小卖部门口站着，把刚买的那瓶牛奶捂热了。"
           : reunion.outcome === "reunited"
             ? remote
               ? "你问还能不能重新在一起。电话里没声了。你拿下来一看，通话还在计时。「刚才我说好，你听到了吗？」你说没听到。其实第二遍已经听清了，你还想再听一遍。"
@@ -7519,16 +7721,20 @@ export default function Home() {
       .filter((change) => change.value !== 0);
     const completedWeekRecord: WeekRecord = {
       week,
-      headline: weekHeadline(week, applied),
+      findStory,
+      headline: regularSchoolOnly ? (schoolAssessment?.title ?? ordinaryCalendar.label) + " · " + calendar.dateLabel : weekHeadline(week, applied),
       changes,
       efficiency: adjusted.baseEfficiency,
       fluctuation: adjusted.fluctuation,
+      sanBefore: playerStats.san,
       sanAfter: nextStats.san,
       fixedActions: [
         ...fixedThisWeek.map((item) => ({
           title: item.title,
           cost: item.cost,
         })),
+        ...(relationshipTimeCost && activePartnerEntry ? [{ title: "和" + relationshipName(activePartnerEntry[0]) +
+          (chosenTime ? " · " + waysToSpend[chosenTime] : "相处"), cost: relationshipTimeCost }] : []),
         ...(requiredConsultation ? [{ title: "心理咨询 · 固定预约", cost: consultationCost }] : []),
         ...(monthlyPocketMoney > 0
           ? [
@@ -7540,18 +7746,26 @@ export default function Home() {
           : []),
       ],
       chosenActions: summarizeChosenActions(schedule),
+      ...(regularSchoolOnly ? {
+        repeatIds: schedule.map(action => action.id),
+        changedContact: relationshipTurn(rivalRelationships, nextRelationships, week + 1),
+      } : {}),
       moments: [...currentWeekMoments, ...reunionMoments,
         ...weekHealthAbsences.map((absence): WeekMoment => ({ kind: "absence", assessmentType: absence.type, title: `${absence.title} · 缺考`, result: "本场没有成绩和名次。" })),
         ...(consulted ? [{ kind: "event" as const, title: "心理咨询", result: requiredConsultation ? "按预约去面谈，原定安排让出一段时间。" : "你留出了面谈的时间，把没说完的事留到过几天。" }] : []),
       ],
     };
     setPlayerStats(nextStats);
+    if (seniorActive && postCareerState) {
+      setPostCareerState(seniorWeekLearning(postCareerState, nextStats.schoolStudy?.practice ?? [], ordinaryCalendar.inClass));
+    }
     setWeekRecords((current) => [...current, completedWeekRecord]);
     setPendingWeekReview(completedWeekRecord);
     setCurrentWeekMoments([]);
     const nextCalendar = calendarFor(generated.firstYear, week + 1);
     const nextSchool = regularSchoolWeek(nextCalendar.start, nextCalendar.weekStart);
     const nextWeekPhaseForEvents = getWeekPhase(week + 1, selected.stats.schoolSupport, nextCalendar, storyTags);
+    const nextAccess = windowsAt(week + 1, nextSchool.inClass, nextWeekPhaseForEvents);
     const observeHealth = (calendarBusy: boolean, inSchool: boolean) => {
       const history = regularSchoolOnly ? regularSchoolHealthHistory(lowSanHistory) : lowSanHistory;
       const observed = observeLowSan(history, {
@@ -7559,8 +7773,9 @@ export default function Home() {
         sanChange: nextStats.san - playerStats.san,
         inSchool, calendarBusy, offCampus: nextWeekPhaseForEvents.isTraining,
         coachFavor: nextStats.coachFavor, family: generated.familyProfile.key,
-        ...lowSanStudyLoads(plannedStudyLoad, competitionLoad, totalFreePoints),
-        rested: plannedRest, consulted,
+        ...studyLoads,
+        heavy: regularSchoolOnly ? development.overloaded : studyLoads.heavy,
+        rested: plannedRest && !(regularSchoolOnly && development.overloaded), consulted,
         hasLabExperience: nextStats.experimentUnlocked && Object.keys(nextCounts).some((id) => id.startsWith("experiment-practice-") && nextCounts[id] > 0),
         contactAvailable: lowSanHistory.support === undefined || nextRelationships[lowSanHistory.support.id]?.route ===
           (lowSanHistory.support.role === "partner" ? "dating" : "friend"),
@@ -7569,6 +7784,7 @@ export default function Home() {
       return observed;
     };
     const schoolLife = (inClass: boolean) => regularSchoolEvent({ week: week + 1, inClass, term: nextSchool.term,
+      allowOpening: id => !settledIn || deal("school-" + id) < 0.52,
       nearSummerFinal: nextSchool.nearSummerFinal, returningSince: returnedAt,
       resolved: resolvedEvents, tags: storyTags, recentSchoolExam: Boolean(schoolAssessment),
       draw: seededUnit(`${seed}-school-life-${week + 1}`),
@@ -7577,6 +7793,70 @@ export default function Home() {
       (!nextWeekPhaseForEvents.isTraining && !nextWeekPhaseForEvents.fixed.some(item => item.assessment?.type === "competition")));
     const ordinaryClass = onCampus && (regularSchoolOnly || (!nextWeekPhaseForEvents.isLeave &&
       nextWeekPhaseForEvents.fixed.some(({ title }) => title === "五天常规课程")));
+    const treasure = treasureWeek(nextCalendar.weekStart, generated.firstYear, onCampus && nextStats.san > 34, resolvedEvents);
+    // Draw one scene, not a queue. A missed two-week episode expires; longer
+    // threads can wait for another free afternoon. Each pool has its own roll.
+    const rollStory = (key: string) => competitionDraw(hashSeed(`${seed}-${selected.id}-life-${week + 1}-${key}`));
+    const settledIn = week + 1 >= nextCalendar.firstSchoolWeek + 4;
+    const storyWeek = {
+      atHome: nextAccess.weekend,
+      origin: selected.id, week: week + 1, inClass: ordinaryClass, onCampus, term: nextSchool.term,
+      firstSchoolWeek: nextCalendar.firstSchoolWeek, secondSchoolWeek: nextCalendar.secondSchoolWeek,
+      firstExamWeek: nextCalendar.firstExamWeek, secondExamWeek: nextCalendar.secondExamWeek,
+      offCampus: !regularSchoolOnly && nextWeekPhaseForEvents.isTraining,
+      leave: !regularSchoolOnly && nextWeekPhaseForEvents.isLeave, returned: regularSchoolOnly,
+      actions: schedule.map(action => action.id), tags: storyTags, resolved: resolvedEvents, roll: rollStory,
+    };
+    const deal = (key: string) => competitionDraw(hashSeed(`${seed}-${selected.id}-deck-${key}`));
+    const roomForMeeting = ordinaryClass && [2, 3, 4].filter(offset => {
+      const next = calendarFor(generated.firstYear, storyWeek.week + offset);
+      if (!regularSchoolWeek(next.start, next.weekStart).inClass) return false;
+      if (regularSchoolOnly) return true;
+      if (storyWeek.week < next.springSchoolWeek && storyWeek.week + offset >= next.springSchoolWeek - 7) return false;
+      if (storyWeek.week < next.temporaryLeaveWeek && storyWeek.week + offset >= next.temporaryLeaveWeek) return false;
+      const phase = getWeekPhase(storyWeek.week + offset, selected.stats.schoolSupport, next, storyTags);
+      return !phase.isTraining && !phase.isLeave && phase.fixed.some(item => item.title === "五天常规课程");
+    }).length >= 2;
+    const homeScene = homeForWeek({ ...storyWeek, roomForMeeting,
+      crisis: atRiskOfLowSanExit(lowSanHistory, nextStats.san),
+      examPending: Boolean(schoolAssessment) || nextWeekPhaseForEvents.fixed.some(item => item.assessment?.type === "school"),
+    }, generated.familyProfile.key, weekRecords,
+      { san: nextStats.san, mindset: nextStats.mindset, familySupport: nextStats.familyBond })
+      ?? portraitForWeek(storyWeek, generated.familyProfile.key);
+    const familyReply = homeScene?.id.includes("-after-") ? homeScene : null;
+    const phoneScene = onCampus && settledIn && !schoolAssessment && nextStats.san > 34
+      ? communicationScene(phone, nextAccess, storyWeek) : null;
+    const partnerScene = activeRival && nextStats.san > 34 && nextAccess.channel(activeRival) !== "closed"
+      ? messageAfterBreak(storyWeek, nextAccess, relationshipCandidate(activeRival, seed), nextRelationships[activeRival.id]) ??
+        partnerStory(storyWeek, relationshipCandidate(activeRival, seed), nextRelationships[activeRival.id]) : null;
+    const shortSlots = 2 + Number(deal("short") < 0.45);
+    const playedShort = storyTags.filter(tag => tag.startsWith("short-school:")).length;
+    const shortStory = shortSchoolForWeek({ ...storyWeek,
+      roll: key => key === "visit" && playedShort >= shortSlots ? 1 : rollStory("short-" + key) });
+    const followUp = shortStory?.archive?.order === 2 ? shortStory : null;
+    const confidant = ordinaryClass ? confidantSerialForWeek({
+      ...storyWeek,
+      candidates: rivals.flatMap(rival => {
+        const contact = nextRelationships[rival.id];
+        if (rival.scope !== "school-peer" || !contact || contact.friendshipBoundary ||
+            (contact.route !== "friend" && contact.route !== "dating")) return [];
+        const { name, personalityKey } = seededRivalIdentity(rival, seed);
+        return [{ id: rival.id, name, personalityKey }];
+      }),
+    }) : null;
+    const onBreak = !nextSchool.inClass && !nextSchool.fastTrack && week + 1 >= nextCalendar.firstSchoolWeek;
+    const serial = !retirementFlow && !nextSchool.gradeThree && (!regularSchoolOnly || settledIn) &&
+      (ordinaryClass || storyWeek.leave || onBreak)
+      ? (settledIn ? inkForWeek(storyWeek) : null) ?? originSerialForWeek(storyWeek) ?? schoolSerialForWeek(storyWeek) : null;
+    const awayKind = storyWeek.offCampus ? "training" : nextWeekPhaseForEvents.label.includes("军训") ? null :
+      week + 1 < nextCalendar.firstSchoolWeek ? "summer" : onBreak ? "holiday" : storyWeek.leave ? "leave" : null;
+    const summerSlots = 1 + Number(deal("summer") < 0.5);
+    const summerUsed = resolvedEvents.filter(id => id.startsWith("away-summer-")).length;
+    const awayDay = awayKind && (awayKind !== "summer" || (!regularSchoolOnly && summerUsed < summerSlots)) &&
+      rollStory("away") < (regularSchoolOnly ? 0.14 : 0.48)
+      ? awayRotation(awayKind, week + 1, resolvedEvents, rollStory("away-day")) : null;
+    const dailyStory = shortStory ?? (ordinaryClass && settledIn && rollStory("class") < 0.16
+      ? classroomRotation(week + 1, resolvedEvents, rollStory("class-day")) : null);
     const campusStory = campusStoryForWeek({
       week: week + 1, inClass: ordinaryClass, term: nextSchool.term, resolved: resolvedEvents, tags: storyTags,
       roll: key => competitionDraw(hashSeed(`${seed}-campus-story-${week + 1}-${key}`)),
@@ -7585,9 +7865,10 @@ export default function Home() {
       inSchool: onCampus, ordinaryClass, memory: nextStats.examMemory, resolved: resolvedEvents, tags: storyTags });
     const campusActivity = !retirementFlow ? campusActivityForWeek({
       weekStart: nextCalendar.weekStart, week: week + 1, inSchoolTerm: nextSchool.inClass,
-      offCampus: nextWeekPhaseForEvents.isTraining, retired: regularSchoolOnly,
-      competitionLeave: nextWeekPhaseForEvents.isLeave,
-      competitionExamWeek: nextWeekPhaseForEvents.fixed.some(({ assessment }) => assessment?.type === "competition"),
+      term: nextSchool.term, tags: storyTags,
+      offCampus: storyWeek.offCampus, retired: regularSchoolOnly,
+      competitionLeave: storyWeek.leave,
+      competitionExamWeek: !regularSchoolOnly && nextWeekPhaseForEvents.fixed.some(({ assessment }) => assessment?.type === "competition"),
       schoolSupport: selected.stats.schoolSupport, coachFavor: nextStats.coachFavor,
       resolved: resolvedEvents, roll: (key) => seededUnit(`${seed}-campus-activity-${key}`),
     }) : null;
@@ -7599,18 +7880,60 @@ export default function Home() {
       setStoreNotice(null);
       setWeek((current) => current + 1);
     };
-    const canGoOut = regularSchoolOnly ? !schoolAssessment :
-      !nextWeekPhaseForEvents.isLeave && !nextWeekPhaseForEvents.fixed.some(item => item.assessment);
+    const canGoOut = nextAccess.weekend && (regularSchoolOnly ? !schoolAssessment :
+      !nextWeekPhaseForEvents.isLeave && !nextWeekPhaseForEvents.fixed.some(item => item.assessment));
     const afterRejection = !regularSchoolOnly && nextWeekPhaseForEvents.isTraining ? null : nextRejectionMeeting({
       week: week + 1, seed, relationships: nextRelationships, resolvedEvents, storyTags,
-      candidates: rivals.filter(rival => rival.scope === "school-peer" || externalRelationshipProfile(rival.id))
+      candidates: rivals.filter(rival => (rival.scope === "school-peer" || externalRelationshipProfile(rival.id)) &&
+          nextAccess.channel(rival) !== "closed")
         .map(rival => relationshipCandidate(rival, seed)),
       onCampus, canGoOut,
+    });
+    const nextStoryTags = [...new Set([...storyTags, ...weeklyTags])];
+    const externalRelationship = storyWeek.offCampus ? null : nextExternalRelationshipEvent({
+      week: week + 1, seed, playerGender, social: nextStats.social, canGoOut,
+      candidates: rivals.filter(rival => externalRelationshipProfile(rival.id) && nextAccess.channel(rival) !== "closed" &&
+          (!regularSchoolOnly || nextStoryTags.includes(externalContactTag(rival.id))))
+        .map(rival => relationshipCandidate(rival, seed)),
+      relationships: nextRelationships, resolvedEvents, storyTags: nextStoryTags,
+      familySupport: nextStats.familyBond, pocketMoney: nextStats.pocketMoney,
+      roll: key => competitionDraw(hashSeed(`${seed}-external-life-${week + 1}-${key}`)),
     });
     if (regularSchoolOnly) {
       const health = observeHealth(false, nextSchool.inClass);
       const routine = schoolLife(nextSchool.inClass);
-      const optional = routine?.id === "school-life-return-desk" ? routine : campusActivity ?? examStory ?? afterRejection ?? campusStory ?? routine;
+      const context = {
+        week: week + 1, returningSince: returnedAt, inClass: nextSchool.inClass, term: nextSchool.term,
+        secondSchoolWeek: nextCalendar.secondSchoolWeek, tags: storyTags, resolved: resolvedEvents,
+      };
+      const returnStory = nextSchool.gradeThree ? null : returnStoryForWeek({
+        ...context, firstExamWeek: nextCalendar.firstExamWeek, secondExamWeek: nextCalendar.secondExamWeek,
+        roll: key => competitionDraw(hashSeed(`${seed}-return-${week + 1}-${key}`)),
+      });
+      const classmate = nextSchool.gradeThree ? null : classmateStoryForWeek({
+        ...context, firstSchoolWeek: nextCalendar.firstSchoolWeek, actions: schedule.map(action => action.id),
+        roll: key => competitionDraw(hashSeed(`${seed}-classmate-${week + 1}-${key}`)),
+      });
+      const date = ordinaryClass && canGoOut && activePartnerEntry ? nextCampusRelationshipDay(week + 1,
+        rivals.filter(rival => rival.scope === "school-peer").map(rival => relationshipCandidate(rival, seed)),
+        nextRelationships, resolvedEvents, id => competitionDraw(hashSeed(`${seed}-campus-date-${week + 1}-${id}`))) : null;
+      const chapter = nextSchool.gradeThree && seniorStageDue(nextCalendar.start.getFullYear(), nextCalendar.weekStart,
+        postCareerState?.stage ?? "return");
+      const schoolContact = nextRelationshipStoryEvent({
+        week: week + 1, seed, playerGender, contact: nextAccess, returned: true,
+        candidates: rivals.filter(rival => rival.scope === "school-peer" && nextRelationships[rival.id]?.meaningfulInteractions)
+          .map(rival => relationshipCandidate(rival, seed)),
+        relationships: nextRelationships, resolvedEvents, retiredRivalIds: [], storyTags: nextStoryTags,
+        san: nextStats.san, coachFavor: nextStats.coachFavor, familySupport: nextStats.familyBond,
+      });
+      const nextContact = schoolContact ?? externalRelationship;
+      const optional = nextSchool.fastTrack || chapter ? null : nextSchool.gradeThree
+        ? afterRejection ?? followUp ?? nextContact ?? phoneScene ?? (homeScene?.id.startsWith("school-rank-") ? homeScene : null) ??
+          partnerScene ?? confidant ?? date ?? dailyStory ?? awayDay
+        : routine?.id === "school-life-return-desk" ? routine :
+        treasure ?? campusActivity ?? examStory ?? afterRejection ?? followUp ?? nextContact ?? phoneScene ?? homeScene ?? partnerScene ?? returnStory ?? confidant ?? date ?? serial ??
+        (classmate && (classmate.trigger.requiredTags?.length || deal(classmate.id) < 0.62) ? classmate : null) ??
+        (settledIn ? dailyStory : null) ?? campusStory ?? routine ?? awayDay;
       const healthScene = regularSchoolHealthScene(health.scene, nextSchool.inClass);
       const nextEvent = healthScene ? makeLowSanEvent(healthScene, week + 1, health.history, healthContacts(nextRelationships, seed)) :
         filterLowSanOptionalEvent(optional ? { ...optional, lowSanOptional: true } : null, health.history, nextStats.san);
@@ -7620,14 +7943,13 @@ export default function Home() {
       setAssessmentChoice(null);
       setPendingAssessment(schoolAssessment ? generateAssessmentRecap(
         schoolAssessment, { ...nextStats, san: sanAtExam }, seed, week,
-        undefined, undefined, undefined, generated.schoolAcademicStrength, generated.schoolParticipants, activeTeamSize,
+        undefined, undefined, undefined, generated.schoolCohort, generated.schoolParticipants, activeTeamSize,
       ) : null);
       setQueuedEvent(schoolAssessment ? nextEvent : null);
       setPendingEvent(schoolAssessment ? null : nextEvent);
       resetWeekPlan();
       return;
     }
-    const nextStoryTags = [...new Set([...storyTags, ...weeklyTags])];
     const weekContacts = { relationships: nextRelationships, storyTags: nextStoryTags, retiredRivalIds,
       week: week + 1, social: nextStats.social };
     const namedExamRivals: NamedExamRivalContext[] = [
@@ -7739,11 +8061,11 @@ export default function Home() {
       retiredRivalIds,
       narrativeMemories,
       generated.familyProfile.key,
-      schoolAssessment?.title === "学校月考" || weekRecords.some((record) =>
-        record.moments?.some((moment) => moment.kind === "assessment" && moment.title === "学校月考"),
-      ),
+      schoolAssessment?.title === "学校月考" || recentlySatMonthly(week + 1, weekRecords),
       nextWeekPhaseForEvents.label.includes("军训"),
       nextWeekPhaseForEvents.trainingName,
+      nextWeekPhaseForEvents,
+      nextAccess,
     );
     const teammateDeparture = nextWeekPhaseForEvents.isTraining
       ? null
@@ -7757,7 +8079,7 @@ export default function Home() {
           nextRelationships,
           nextStoryTags,
         );
-    const familyEvent = nextWeekPhaseForEvents.isTraining
+    const familyEvent = nextWeekPhaseForEvents.isTraining || !nextAccess.weekend
       ? null
       : makeFamilyWeeklyEvent(
           week + 1,
@@ -7768,6 +8090,7 @@ export default function Home() {
           resolvedEvents,
           undefined,
           Boolean(assessmentItem) || weekRecords.slice(-2).some((record) => record.moments?.some((moment) => moment.kind === "assessment")),
+          nextAccess.online,
         );
     const familyCheckpoint = nextWeekPhaseForEvents.isTraining
       ? null
@@ -7799,15 +8122,11 @@ export default function Home() {
     const latestResolvedProvincial = [...provincialAttempts].reverse().find((attempt) =>
       typeof attempt.enteredTeam === "boolean" &&
       nextStoryTags.includes(`第${attempt.attemptNumber}次省赛-最终名单确认`));
-    const externalRelationship = nextWeekPhaseForEvents.isTraining ? null : nextExternalRelationshipEvent({
-      week: week + 1, seed, playerGender, social: nextStats.social,
-      canGoOut,
-      candidates: rivals.filter((rival) => externalRelationshipProfile(rival.id)).map((rival) => relationshipCandidate(rival, seed)),
-      relationships: nextRelationships, resolvedEvents, storyTags: nextStoryTags,
-      familySupport: nextStats.familySupport, pocketMoney: nextStats.pocketMoney,
-      roll: (key) => competitionDraw(hashSeed(`${seed}-external-life-${week + 1}-${key}`)),
-    });
+    const coachTemper = seededUnit(`${seed}-coach-intervention`);
+    const network = networkFor(coachTemper, key => seededUnit(seed + "-access-" + key),
+      selected.id, selected.stats.schoolSupport);
     const relationshipStory = nextWeekPhaseForEvents.isTraining ? null : nextRelationshipStoryEvent({
+      contact: nextAccess,
       memories: narrativeMemories,
       provincialOutcome: latestResolvedProvincial ? {
         attemptNumber: latestResolvedProvincial.attemptNumber,
@@ -7840,14 +8159,15 @@ export default function Home() {
       storyTags: nextStoryTags,
       san: nextStats.san,
       coachFavor: nextStats.coachFavor,
-      familySupport: nextStats.familySupport,
+      familySupport: nextStats.familyBond,
       regularPerformance: regularCoverage(nextStats, week + 1) * 100,
       competitionPerformance: (nextStats.module1 + nextStats.module2 + nextStats.module3 + nextStats.module4) / 4,
-      coachStrictness: selected.stats.schoolSupport >= 80 ? "strict" : selected.stats.schoolSupport < 40 ? "hands-off" : "balanced",
+      coachStrictness: network.coach,
     });
     const relationshipDaily = relationshipStory
       ? null
       : nextRelationshipDailyEvent({
+          contact: nextAccess,
           week: week + 1,
           seed,
           playerGender,
@@ -7873,7 +8193,7 @@ export default function Home() {
           storyTags: nextStoryTags,
           san: nextStats.san,
           coachFavor: nextStats.coachFavor,
-          familySupport: nextStats.familySupport,
+          familySupport: nextStats.familyBond,
           isTraining: nextWeekPhaseForEvents.isTraining,
           pocketMoney: nextStats.pocketMoney,
           weeksToProvincial: nextWeeksToProvincial,
@@ -7882,6 +8202,7 @@ export default function Home() {
     const personalityDaily = relationshipStory || nextWeekPhaseForEvents.isTraining
       ? null
       : nextPersonalityDailyEvent({
+          contact: nextAccess,
           week: week + 1,
           seed,
           playerGender,
@@ -7907,7 +8228,7 @@ export default function Home() {
           storyTags: nextStoryTags,
           san: nextStats.san,
           coachFavor: nextStats.coachFavor,
-          familySupport: nextStats.familySupport,
+          familySupport: nextStats.familyBond,
           isTraining: nextWeekPhaseForEvents.isTraining,
           pocketMoney: nextStats.pocketMoney,
           weeksToProvincial: nextWeeksToProvincial,
@@ -7951,7 +8272,7 @@ export default function Home() {
       actionCounts: nextCounts,
       weeksToProvincial: nextWeeksToProvincial,
     });
-    const campusDay = nextWeekPhaseForEvents.isTraining ? null : nextCampusRelationshipDay(
+    const campusDay = !ordinaryClass || !canGoOut ? null : nextCampusRelationshipDay(
       week + 1, rivals.filter((rival) => rival.scope === "school-peer").map((rival) => relationshipCandidate(rival, seed)),
       nextRelationships, resolvedEvents, (id) => competitionDraw(hashSeed(`${seed}-campus-date-${week + 1}-${id}`)));
     const relationshipEvent =
@@ -7979,9 +8300,7 @@ export default function Home() {
     const supplementaryUnlockEvent = nextWeekPhaseForEvents.isTraining
       ? null
       : makeSupplementaryUnlockEvent(
-          week + 1,
-          seed,
-          nextStats,
+          week + 1, seed, nextStats, onCampus, nextAccess.weekend && !nextAccess.camp,
         );
     const lowSanWeek = observeHealth(Boolean(milestone || retirementFlow), week + 1 >= nextCalendar.firstSchoolWeek);
     const healthEvent = lowSanWeek.scene ? makeLowSanEvent(lowSanWeek.scene, week + 1, lowSanWeek.history, healthContacts(nextRelationships, seed)) : null;
@@ -8003,13 +8322,73 @@ export default function Home() {
       san: nextStats.san, recentMiss: nextStats.examMemory.streak ? nextStats.examMemory.lastMiss : 0,
       roll: competitionDraw(hashSeed(`${seed}-habit-${week + 1}`)),
     }) : null;
-    const routine = campusActivity ?? familyCheckpoint ?? teammateDeparture ?? challengeStory ?? examStory ?? careerStory ??
-      afterRejection ?? personalStory ?? campusStory ?? supplementaryUnlockEvent ?? storylineEvent ?? schoolLife(ordinaryClass) ?? randomEvent;
+    const filler = /^(training-)?routine-/.test(randomEvent.id);
+    const seenRoutine = filler && resolvedEvents.some(id =>
+      id.replace(/-\d+$/, "") === randomEvent.id.replace(/-\d+$/, ""));
+    const backgroundStory = !filler ? randomEvent : awayDay ??
+      (!seenRoutine && (ordinaryClass || storyWeek.offCampus) ? randomEvent : null);
+    const visit = onCampus ? dueVisit(generated.familyProfile.key, storyTags, resolvedEvents, weekRecords,
+      week + 1, nextWeekPhaseForEvents.isLeave) : null;
+    const familyContinuation = randomEvent.causality?.chainId === "family" && (randomEvent.causality.step ?? 0) > 1
+      ? randomEvent : null;
+    const canAsk = ({ rival, retiredWeek }: NamedExamRivalContext) =>
+      rival.gradeRelation === "同届" && (!retiredWeek || retiredWeek > storyWeek.week) &&
+      !nextRelationships[rival.id]?.friendshipBoundary &&
+      !["broken-up", "strained", "rival"].includes(nextRelationships[rival.id]?.route) &&
+      standingContact({ rivalId: rival.id }, weekContacts) === "private";
+    const schoolMate = namedExamRivals.filter(row => row.rival.scope === "school-peer" && canAsk(row))
+      .map(({ rival, name }) => ({
+        name, close: ["dating", "friend", "crush"].includes(nextRelationships[rival.id]?.route) ||
+          (nextRelationships[rival.id]?.meaningfulInteractions ?? 0) >= 2,
+        informed: seededUnit(seed + "-access-peer-" + rival.id) < .22 + selected.stats.schoolSupport * .004,
+        order: rollStory("access-seat-" + rival.id),
+      })).sort((a,b) => Number(b.close) - Number(a.close) || a.order - b.order)[0];
+    const studyWeek = Math.max(0, ...Object.values(nextStats.bookStudy).map(s => s.lastStudiedWeek));
+    const countyPeer = selected.id === "county-school" && storyWeek.week >= storyWeek.secondSchoolWeek
+      ? namedExamRivals.find(({ rival, retiredWeek }) => rival.scope === "province" && rival.gradeRelation === "同届" &&
+          (!retiredWeek || retiredWeek > storyWeek.week) && nextAccess.channel(rival) === "online" &&
+          !["broken-up", "strained"].includes(nextRelationships[rival.id]?.route) &&
+          standingContact({ rivalId: rival.id }, weekContacts) === "private" &&
+          nextStoryTags.some(tag => tag.startsWith("tag-week:" + externalContactTag(rival.id) + ":") &&
+            Number(tag.split(":").at(-1)) < storyWeek.secondSchoolWeek))
+      : undefined;
+    const countyStory = countySceneForWeek(storyWeek, {
+      records: weekRecords, studyWeeks: nextStats.countyMethod?.studyWeeks ?? 0, schedule: updatedBooks.completed,
+      blocked: Boolean(assessmentItem || weekHealthAbsences.length || requiredConsultation ||
+        nextWeekPhaseForEvents.fixed.some(item => item.assessment) ||
+        nextStats.san <= 34 || atRiskOfLowSanExit(lowSanWeek.history, nextStats.san)),
+      classmate: countyPeer && { name: countyPeer.name, school: countyPeer.rival.school },
+    });
+    const other = selected.id === "county-school" && storyWeek.week < storyWeek.secondSchoolWeek
+      ? namedExamRivals.find(row => row.rival.scope === "province" && canAsk(row) &&
+          ["栖川实验中学", "临江第一中学"].includes(row.rival.school) &&
+          nextAccess.channel(row.rival) === "online") : undefined;
+    // A timed drill occupies part of a school day, not the whole campus week.
+    const continuingAtSchool = storyTags.includes("access:enter") || storyWeek.week > storyWeek.firstExamWeek;
+    const occupied = nextWeekPhaseForEvents.fixed.some(({ assessment }) => assessment &&
+      !(continuingAtSchool && /^(competition-quiz|provincial-sprint)-/.test(assessment.id)));
+    const accessStory = accessForWeek({
+      ...storyWeek, onCampus: !retirementFlow && nextSchool.inClass && !storyWeek.offCampus && !occupied,
+      inClass: ordinaryClass || (continuingAtSchool && nextSchool.inClass && !occupied),
+    }, {
+      network, family: generated.familyProfile.key, studyWeek, hasStudied: studyWeek > 0,
+      peer: schoolMate, other: other && { name: other.name, school: other.rival.school },
+      month: nextCalendar.weekStart.getMonth()+1, day: nextCalendar.weekStart.getDate(),
+      blocked: Boolean(weekHealthAbsences.length || requiredConsultation || nextStats.san <= 34 ||
+        atRiskOfLowSanExit(lowSanWeek.history, nextStats.san)),
+    });
+    const scheduledReply = accessStory && (accessStory.id.startsWith("access-count") ||
+      storyTags.includes("access:enter")) ? accessStory : null;
+    const routine = treasure ?? campusActivity ?? familyCheckpoint ?? visit ?? familyReply ?? teammateDeparture ?? scheduledReply ?? challengeStory ?? examStory ?? careerStory ??
+        afterRejection ?? followUp ?? familyContinuation ?? countyStory ?? accessStory ?? phoneScene ?? homeScene ?? partnerScene ?? personalStory ?? relationshipStory ?? confidant ?? serial ?? campusStory ??
+      supplementaryUnlockEvent ?? dailyStory ?? storylineEvent ?? schoolLife(ordinaryClass) ??
+      backgroundStory;
     const nextEvent = (lowSanWeek.scene?.stage === "collapse" ? healthEvent : null) ?? milestone ?? healthEvent ?? filterLowSanOptionalEvent<GameEvent>(
       routine ? { ...routine, lowSanOptional: true } : null, lowSanWeek.history, nextStats.san);
     if (
-      !retirementFlow &&
-      !healthEvent &&
+      !retirementFlow && !milestone && !visit && !familyCheckpoint && !healthEvent && !routine?.id.startsWith("chain-family-") &&
+      week >= calendar.firstSchoolWeek && !nextWeekPhaseForEvents.isTraining &&
+      !nextWeekPhaseForEvents.fixed.some(item => item.assessment) &&
       !weekHealthAbsences.length &&
       !atRiskOfLowSanExit(lowSanWeek.history, nextStats.san) &&
       week + 1 >= retirementCooldownUntil &&
@@ -8045,28 +8424,26 @@ export default function Home() {
                 moduleAverage < 32
               ? 0.16
               : 0;
-      const familyPressureChance = preparingForNational
+      const familyPressureChance = preparingForNational || nextWeekPhaseForEvents.isLeave || !nextSchool.inClass
         ? 0
         : nextStats.familySupport <= 24
           ? 0.64
-          : nextStats.familySupport < 42 && regularRate < 0.5
+          : nextStats.familySupport < 42 && regularRate < 0.5 && nextStats.regularNeglectWeeks >= 4
             ? 0.4
             : firstProvincialFailed &&
                 nextStats.familySupport < 58 &&
                 regularRate < 0.62
               ? 0.24
-              : week > 32 && regularRate < 0.32
-                ? 0.18
-                : 0;
+              : 0;
       // Coach temperament is not the school's equipment or the coach's current opinion of the player.
-      const interventionStyle = 0.8 + seededUnit(`${seed}-coach-intervention`) * 0.4;
+      const interventionStyle = 0.8 + coachTemper * 0.4;
       const householdBoundary = { anxious: 1.12, results: 1.05, longterm: 0.86, open: 0.78 }[generated.familyProfile.key];
       const coachPressure =
-        coachPressureChance > 0 &&
+        coachPressureChance > 0 && !hasIntervened(storyTags, "coach") &&
         seededUnit(`${seed}-coach-forced-retire-${week}`) <
           coachPressureChance * interventionStyle;
       const familyPressure =
-        familyPressureChance > 0 &&
+        familyPressureChance > 0 && !hasIntervened(storyTags, "family") &&
         seededUnit(`${seed}-family-forced-retire-${week}`) <
           familyPressureChance * householdBoundary;
       if (coachPressure || familyPressure) {
@@ -8074,16 +8451,18 @@ export default function Home() {
           ...new Set([
             ...current,
             "曾被家长或教练劝退",
+            interventionTag(coachPressure ? "coach" : "family"),
             ...(coachPressure && nextStats.san < 40
               ? ["低SAN时被教练劝退"]
               : []),
           ]),
         ]);
         setRetirementFlow({
-          stage: retirementStageFor(week, storyTags, nextNationalAttempts),
+          stage: retirementStageFor(week, storyTags, announcedNationals),
           step: 0,
           resumeWeek: week + 1,
           initiatedBy: coachPressure ? "coach" : "family",
+          familyKey: generated.familyProfile.key,
         });
         setRetirementChoice(null);
       }
@@ -8099,7 +8478,7 @@ export default function Home() {
           provincialAttempt,
           nationalAttempt,
           nationalStage,
-          generated.schoolAcademicStrength,
+          generated.schoolCohort,
           generated.schoolParticipants,
           activeTeamSize,
           namedExamRivals,
@@ -8111,7 +8490,7 @@ export default function Home() {
       setPendingAssessment(recap);
       setDeferredAssessment(schoolAssessment && assessmentItem.assessment !== schoolAssessment
         ? generateAssessmentRecap(schoolAssessment, examStats, seed, week,
-          undefined, undefined, undefined, generated.schoolAcademicStrength, generated.schoolParticipants, activeTeamSize)
+          undefined, undefined, undefined, generated.schoolCohort, generated.schoolParticipants, activeTeamSize)
         : null);
       if (
         realQuestionMode &&
@@ -8145,37 +8524,9 @@ export default function Home() {
       effects = { san: 5 };
     }
     let familyResult = 0;
-    if (pendingAssessment.type === "school" && pendingAssessment.totalScore) {
-      familyResult =
-        pendingAssessment.totalScore >= 650
-          ? 3
-          : pendingAssessment.totalScore >= 600
-            ? 1.8
-            : pendingAssessment.totalScore >= 560
-              ? 0.8
-              : pendingAssessment.totalScore >= 500
-                ? 0
-                : pendingAssessment.totalScore >= 450
-                  ? -0.8
-                  : -2;
-    } else if (pendingAssessment.provincialAttempt) {
-      const estimated = provincialScoreRate(
-        pendingAssessment.provincialAttempt.estimateHigh,
-      );
-      familyResult =
-        estimated >= 65
-          ? 2
-          : estimated >= 58
-            ? 0.5
-            : estimated >= 48
-              ? 0
-              : estimated >= 40
-                ? -0.8
-                : -1.8;
-    } else if (
-      pendingAssessment.nationalAttempt &&
-      pendingAssessment.nationalStage === "theory"
-    ) {
+    // School grades and preliminary estimates don't decide support for the competition.
+    // Provincial results are counted once when the final list is confirmed.
+    if (pendingAssessment.nationalAttempt && pendingAssessment.nationalStage === "theory") {
       familyResult = pendingAssessment.nationalAttempt.qualifiedForExperiment
         ? 3
         : -0.8;
@@ -8190,6 +8541,7 @@ export default function Home() {
             ? 2
             : 0.5;
     } else if (
+      !pendingAssessment.provincialAttempt &&
       pendingAssessment.type === "competition" && pendingAssessment.participants > 1
     ) {
       const percentile = fractionAhead(pendingAssessment);
@@ -8242,7 +8594,7 @@ export default function Home() {
       pendingAssessment.type === "competition" &&
       pendingAssessment.participants > 1 && fractionAhead(pendingAssessment) > 0.35
     ) {
-      effects.familySupport = round1((effects.familySupport ?? 0) - 1.5);
+      if (!pendingAssessment.provincialAttempt) effects.familySupport = round1((effects.familySupport ?? 0) - 1.5);
       effects.san = round1((effects.san ?? 0) - 1);
     }
     if (
@@ -8257,7 +8609,7 @@ export default function Home() {
       pendingAssessment.type === "competition" &&
       pendingAssessment.participants > 1 && fractionAhead(pendingAssessment) <= 0.25
     ) {
-      effects.familySupport = round1((effects.familySupport ?? 0) + 1.5);
+      if (!pendingAssessment.provincialAttempt) effects.familySupport = round1((effects.familySupport ?? 0) + 1.5);
       effects.mindset = round1((effects.mindset ?? 0) + 1);
     }
     if (
@@ -8265,7 +8617,16 @@ export default function Home() {
       pendingAssessment.type === "competition" &&
       pendingAssessment.participants > 1 && fractionAhead(pendingAssessment) <= 0.25
     ) {
-      effects.familySupport = round1((effects.familySupport ?? 0) + 2);
+      if (!pendingAssessment.provincialAttempt) effects.familySupport = round1((effects.familySupport ?? 0) + 2);
+    }
+    // A three-week quiz shouldn't outweigh the whole season. Scale the total,
+    // including the family-of-origin response, not just the common component.
+    if (effects.familySupport) {
+      const practice = pendingAssessment.type === "competition" && !pendingAssessment.provincialAttempt &&
+        !pendingAssessment.nationalAttempt;
+      const headroom = effects.familySupport > 0 ? clamp((100 - playerStats.familySupport) / 36, 0, 1) : 1;
+      const weight = !practice ? 1 : pendingAssessment.mockField ? .52 : .32;
+      effects.familySupport = round1(effects.familySupport * weight * headroom);
     }
     // Estimates and appeals do not count as three separate life events.
     const memory = normalMemory(playerStats.examMemory);
@@ -8273,6 +8634,12 @@ export default function Home() {
       effects.mindset = round1(effects.mindset! * (1 - memory.numb * 0.65));
     }
     const reviewedStats = applyEffects(playerStats, effects);
+    if (selected.id === "county-school" && pendingAssessment.type === "competition" && assessmentChoice === "review") {
+      const method = countyMethod(playerStats.countyMethod, playerStats.bookStudy);
+      method.review += pendingAssessment.participants > 1 && fractionAhead(pendingAssessment) > .5 ? 1.5 : 1;
+      reviewedStats.countyMethod = method;
+    }
+    const schoolStanding = pendingAssessment.type === "school" ? schoolStandingFor(pendingAssessment, weekRecords) : undefined;
     if (!pendingAssessment.provincialAttempt && pendingAssessment.participants > 1 && pendingAssessment.nationalStage !== "experiment") {
       const national = pendingAssessment.nationalAttempt;
       const school = pendingAssessment.type === "school";
@@ -8281,6 +8648,7 @@ export default function Home() {
         school ? relative : relative - 0.32 * memory.mockForm;
       reviewedStats.examMemory = rememberExam(memory, {
         week, assessment: national ? "national" : school ? "school" : "mock", outcome, choice: assessmentChoice,
+        topStanding: selected.id === "top-scorer" ? schoolStanding : undefined,
       });
     }
     setPlayerStats(reviewedStats);
@@ -8300,6 +8668,10 @@ export default function Home() {
                 {
                   kind: "assessment",
                   assessmentType: pendingAssessment.type,
+                  ...(pendingAssessment.type === "school" ? {
+                    schoolScores: Object.fromEntries(pendingAssessment.subjects.map(s => [s.name, s.score])),
+                    schoolStanding,
+                  } : {}),
                   title: pendingAssessment.title,
                   choice: assessmentChoiceLabel,
                   result:
@@ -8325,7 +8697,22 @@ export default function Home() {
     })?.id;
     const eligibleQueued = queuedStillFits ? filterLowSanOptionalEvent(queuedEvent, lowSanHistory, reviewedStats.san) : null;
     const keepForSecondExam = Boolean(deferredAssessment && eligibleQueued && eligibleQueued.phase !== "exam");
-    const followUp = assessmentFollowUpEvent(pendingAssessment, keepForSecondExam ? null : eligibleQueued);
+    let followUp = assessmentFollowUpEvent(pendingAssessment, keepForSecondExam ? null : eligibleQueued);
+    if (assessmentChoice === "review" && pendingAssessment.provincialAttempt) {
+      const attempt = pendingAssessment.provincialAttempt;
+      // Checking the recalled answers reduces uncertainty; it never rewrites
+      // the paper, including any real-question adjustment already committed.
+      const estimateLow = leaguePoints(Math.min(attempt.rawScore, (attempt.estimateLow + attempt.rawScore) / 2));
+      const estimateHigh = leaguePoints(Math.max(attempt.rawScore, (attempt.estimateHigh + attempt.rawScore) / 2));
+      const estimateRankLow = rankAgainst(attempt.competitorScores, estimateHigh);
+      const estimateRankHigh = rankAgainst(attempt.competitorScores, estimateLow);
+      const revised = { ...attempt, estimateLow, estimateHigh, estimateRankLow, estimateRankHigh };
+      setProvincialAttempts(current => current.map(a => a.attemptNumber === revised.attemptNumber ? revised : a));
+      if (followUp?.id === `provincial-${attempt.attemptNumber}-post-route`) {
+        const note = `又核了一遍，估分范围缩到 ${formatCompetitionPoints(estimateLow)}—${formatCompetitionPoints(estimateHigh)} 分，约全省第 ${estimateRankLow}—${estimateRankHigh} 名。`;
+        followUp = { ...followUp, body: [note, ...followUp.body] };
+      }
+    }
     const transition = afterAssessmentReview(pendingAssessment.type, pendingAssessment.id, week,
       assessmentChoice, playerStats.mindset, competitionDraw(hashSeed(`${seed}-review-stress-${pendingAssessment.id}`)),
       followUp, deferredAssessment);
@@ -8405,26 +8792,32 @@ export default function Home() {
 
   const resolvePendingEvent = () => {
     if (!pendingEvent || !eventChoice || !playerStats) return;
-    const choice = healthAwareEventChoices(pendingEvent, playerStats, week).find((item) => item.id === eventChoice);
-    if (!choice) return;
-    const resolvedEffects = adaptRivalChoiceEffects(
+    const selectedChoice = healthAwareEventChoices(pendingEvent, playerStats, week).find((item) =>
+      item.id === (pendingEvent.hunt?.arrival ?? eventChoice));
+    if (!selectedChoice) return;
+    if (pendingEvent.id.startsWith("treasure-room-") && !pendingEvent.hunt && !eventChoice.endsWith("-skip")) {
+      let legacy;
+      try { legacy = readGift(window.localStorage.getItem(giftKey)); } catch { /* private browsing */ }
+      setPendingEvent({ ...pendingEvent, hunt: enterRoom(seed + pendingEvent.id, eventChoice, storyTags, legacy) });
+      return;
+    }
+    const choice = pendingEvent.hunt
+      ? carryHome(selectedChoice, seed + pendingEvent.id, pendingEvent.hunt) : selectedChoice;
+    const resolvedEffects = familyResponse(pendingEvent.id, adaptRivalChoiceEffects(
       pendingEvent,
       choice.effects,
       seed,
       playerStats,
       rivalRelationships,
-    );
+    ), regularSchoolOnly);
     if (
       pendingEvent.id.startsWith("provincial-") &&
       pendingEvent.id.endsWith("-official-result") &&
       typeof resolvedEffects.familySupport === "number"
     ) {
-      resolvedEffects.familySupport = round1(
-        resolvedEffects.familySupport < 0
-          ? resolvedEffects.familySupport * generated.familyProfile.volatility
-          : resolvedEffects.familySupport *
-            (generated.familyProfile.key === "results" ? 1.15 : 1),
-      );
+      const team = resolvedEffects.tags?.some(t => t.endsWith("-进入省队")) ?? false;
+      resolvedEffects.familySupport = confirmedSupport(generated.familyProfile.key, resolvedEffects.familySupport,
+        team, playerStats.familySupport, storyTags.includes("第1次省赛-进入省队"));
     }
     const nextStats = applyEffects(playerStats, resolvedEffects);
     if (pendingEvent.id.startsWith("breath-")) nextStats.examMemory = rememberDecision(nextStats.examMemory, choice.id);
@@ -8481,7 +8874,6 @@ export default function Home() {
         },
       };
     }
-    setPlayerStats(nextStats);
     if (choice.effects.tags) {
       setStoryTags((current) => [
         ...new Set([
@@ -8498,6 +8890,14 @@ export default function Home() {
       ]);
     }
     const examContacts = { relationships: rivalRelationships, storyTags, retiredRivalIds, week, social: nextStats.social };
+    const standingsSnapshot = { coachFavor: nextStats.coachFavor, peerFavor: nextStats.peerFavor,
+      familySupport: nextStats.familySupport, activeTeamSize };
+    const award = pendingEvent.id.match(/^national-([12])-award$/);
+    if (award) {
+      setNationalAttempts(current => current.map(a =>
+        a.attemptNumber === Number(award[1]) && !a.experimentAbsent && !a.atAward
+          ? { ...a, atAward: { ...standingsSnapshot, commandGodUnlocked: Boolean(unlockedAchievements["command-god"]) } } : a));
+    }
     let standingsMessage: GameEvent | null = null;
     if (
       pendingEvent.id.startsWith("provincial-") &&
@@ -8506,7 +8906,7 @@ export default function Home() {
       const attemptNumber = Number(pendingEvent.id.split("-")[1]) as 1 | 2;
       const attempt = provincialAttempts.find(item => item.attemptNumber === attemptNumber);
       if (attempt) {
-        const official = officialProvincialResult(attempt, storyTags);
+        const official = { ...officialProvincialResult(attempt, storyTags), atList: attempt.atList ?? standingsSnapshot };
         // A message can arrive before camp or handover, even if the player
         // will never again be on the ordinary school-week event path.
         const contacts = official.namedResults.flatMap(row => {
@@ -8534,9 +8934,17 @@ export default function Home() {
         }
       }
     }
-    const forcedSecondFailure = pendingEvent.id === "provincial-2-official-result"
+    setPlayerStats(nextStats);
+    const lastList = pendingEvent.id === "provincial-2-official-result"
       ? !standingsMessage && !choice.effects.tags?.includes("第2次省赛-进入省队")
       : secondStandingsMessage(pendingEvent) && secondExitDue(storyTags);
+    // Read the old reply only after the official result and any private message.
+    // The follow-up owns the handover, including when saved on either result page.
+    const reflection = selected.id === "top-scorer" && !lowSanHistory.exit && nextStats.san > 34
+      ? lastList ? revisitWhy(storyTags, "miss")
+        : pendingEvent.id === "national-2-award" ? revisitWhy(storyTags, "national") : null
+      : null;
+    const forcedSecondFailure = (lastList && !reflection) || pendingEvent.id.startsWith("why-again-miss-");
     const involvedRival =
       rivals.find(
         (rival) =>
@@ -8550,10 +8958,14 @@ export default function Home() {
           involvedRival.id,
         );
         if (previous.friendshipBoundary) return current;
+        if (pendingEvent.id.startsWith("couple-")) {
+          return { ...current, [involvedRival.id]: partnerReply(previous, choice.id, week) };
+        }
         const peerChange = resolvedEffects.peerFavor ?? 0;
         const isDedicatedStory = pendingEvent.id.startsWith("bondstory-");
         const directReply = pendingEvent.id.startsWith("rival-career-") && choice.id.endsWith("-" + involvedRival.id);
         const storyUpdated = isDedicatedStory || directReply ? applyRelationshipChoice(previous, choice.id, week) : previous;
+        const privateTalk = pendingEvent.id.startsWith("confidant-");
         const isCompetitiveEncounter = /竞争|模考|排名|榜/.test(
           `${pendingEvent.label}${pendingEvent.title}`,
         );
@@ -8566,6 +8978,12 @@ export default function Home() {
           ...current,
           [involvedRival.id]: {
             ...storyUpdated,
+            ...(privateTalk ? {
+              trust: round1(clamp(previous.trust + peerChange * 1.8)),
+              lastInteractionWeek: week, lastMeaningfulWeek: week,
+              meaningfulInteractions: previous.meaningfulInteractions + 1,
+              sharedMemories: [...previous.sharedMemories, choice.id].slice(-12),
+            } : {}),
             bond: round1(
               clamp(
                 storyUpdated.bond +
@@ -8705,11 +9123,11 @@ export default function Home() {
     }
     const chainedEvent = labAbsence ? null : isReviewStress
       ? keepForSecondExam ? null : eligibleQueued
-      : farewell ?? standingsMessage ?? nextNationalFlowEvent(pendingEvent.id, labAttempts, seed, examContacts);
+      : farewell ?? standingsMessage ?? reflection ?? nextNationalFlowEvent(pendingEvent.id, labAttempts, seed, examContacts);
     if (isReviewStress && !keepForSecondExam) setQueuedEvent(null);
     setEventResultNotice({
       title: pendingEvent.title,
-      illustration: romanceSceneForEvent(pendingEvent, playerGender) ?? illustrationFor(pendingEvent.id, pendingEvent.title, calendar.weekStart),
+      illustration: romanceSceneForEvent(pendingEvent, playerGender) ?? illustrationFor(pendingEvent.id, pendingEvent.title, calendar.weekStart, campus),
       choice: choice.title,
       result: choice.result,
       motion: eventStoryMotion(pendingEvent.id),
@@ -8718,7 +9136,7 @@ export default function Home() {
         ? { nextAction: { type: "health-retirement" } as const }
         : chainedEvent
         ? { nextAction: { type: "continue-event", event: chainedEvent } as const }
-        : pendingEvent.id === "national-2-award"
+        : pendingEvent.id === "national-2-award" || pendingEvent.id.startsWith("why-again-national-")
         ? { nextAction: { type: "national-finish" } as const }
         : {}),
     });
@@ -8811,6 +9229,10 @@ export default function Home() {
       motion,
       effects: actualEffectChanges(playerStats, nextStats),
     });
+    const speaker = retirementFlow.initiatedBy;
+    if (choice.id === "forced-retire-refuse" && (speaker === "family" || speaker === "coach")) {
+      setStoryTags(current => [...new Set([...current, interventionTag(speaker), promiseTag(speaker, week)])]);
+    }
     setRetirementCooldownUntil(week + 4);
     setRetirementAttemptCount((current) => current + 1);
     setRetirementFlow(null);
@@ -8836,7 +9258,7 @@ export default function Home() {
       return;
     }
     if (nextAction.type === "national-finish") {
-      enterPostCareer(playerStats, false);
+      startSeniorFall();
       return;
     }
     if (nextAction.type === "health-retirement") {
@@ -8847,6 +9269,119 @@ export default function Home() {
       playerStats,
       retirementStageCopy[nextAction.stage].label.replace("退赛事件 · ", ""),
     );
+  };
+
+  const lastWeek = weekRecords.at(-1);
+  const returnActions = ordinaryCalendar.inClass ? regularSchoolActions : [];
+  const availableActions = canPlayBadminton ? [...weeklyActions, badmintonAction] : weeklyActions;
+  const repeatOptions = [...availableActions, ...returnActions, ...subjectActions];
+  const previousPlan = regularSchoolOnly && lastWeek?.week === week - 1
+    ? repeatPlan(lastWeek.repeatIds, repeatOptions, totalFreePoints, exhaustionBlocks) : null;
+  const maintaining = runningPlan?.mode === "maintain";
+  const needsRefill = Boolean(runningPlan && schedule.length === 0);
+  const replay = repeatPlan(runningPlan?.ids ?? schedule.map(a => a.id), repeatOptions, totalFreePoints, exhaustionBlocks);
+  // An ordinary story suspends the clock. It never owns the next choice, including
+  // the result screen or a second scene chained onto the first.
+  const storyOpen = Boolean(pendingEvent || eventResultNotice);
+  const healthAlert = Boolean(pendingEvent && readLowSanScene(pendingEvent.id)) ||
+    eventResultNotice?.nextAction?.type === "health-retirement";
+  const planBlock = healthAlert ? "先处理身体状况" : pauseReason({
+    exam: weekExams[0]?.title, appointment: Boolean(requiredConsultation),
+    busy: Boolean(!regularSchoolOnly || seniorDue || !playerStats || !openingResolved || screen !== "week" ||
+      (!maintaining && storyOpen) || queuedEvent || pendingAssessment || deferredAssessment ||
+      pendingHealthAbsences.length || retirementFlow || saveManagerOpen || allowanceRequestOpen || realQuestionSession),
+    gradeThree: ordinaryCalendar.fastTrack, calendarChange: Boolean(runningPlan && runningPlan.label !== ordinaryCalendar.label),
+    san: playerStats?.san ?? 0, mindset: playerStats?.mindset ?? 0,
+    sanChange: Math.min(pendingWeekReview?.changes.find(change => change.label === "SAN")?.value ?? 0,
+      eventResultNotice?.effects?.san ?? 0),
+    hasNews: Boolean(!maintaining && pendingWeekReview?.moments?.length && runningPlan && pendingWeekReview.week > runningPlan.start),
+    replayable: Boolean(replay && (needsRefill || (canSettleWeek && replay.length === schedule.length &&
+      replay.every((a, i) => a.id === schedule[i].id)))),
+    contact: pendingWeekReview?.changedContact && relationshipName(pendingWeekReview.changedContact),
+    elapsed: runningPlan ? week - runningPlan.start : 0,
+  });
+  const unreadFind = pendingWeekReview?.findStory && !pendingWeekReview.findStoryRead;
+  const waitingForStory = unreadFind || (maintaining && storyOpen && !pendingWeekReview && !planBlock);
+  const startPlan = (mode: RunningPlan["mode"] = "once") => {
+    if (planBlock || runningPlan || pendingWeekReview || !playerStats) return;
+    setPlanReport(null);
+    setRunningPlan({ mode, start: week, label: ordinaryCalendar.label, ids: schedule.map(a => a.id), before: playerStats });
+  };
+  const stopPlan = (reason = "已改为手动安排") => {
+    if (runningPlan && playerStats && week > runningPlan.start) {
+      setPlanReport({
+        reason, from: runningPlan.start, until: week - 1,
+        changes: actualEffectChanges(runningPlan.before, playerStats),
+      });
+    }
+    setRunningPlan(null);
+  };
+  const advancePlan = useEffectEvent(() => {
+    if (!runningPlan || waitingForStory) return;
+    if (planBlock || !replay) {
+      stopPlan(planBlock || "这周得重新安排");
+      return;
+    }
+    if (pendingWeekReview) {
+      // Do not book the next week before the choice has taken effect.
+      if (!storyOpen) setSchedule(replay);
+      setPendingWeekReview(null);
+    } else if (needsRefill) {
+      setSchedule(replay);
+    } else settleWeek();
+  });
+  useEffect(() => {
+    if (!runningPlan || waitingForStory) return;
+    const delay = planBlock ? 0 : pendingWeekReview || maintaining ? 380 : 180;
+    const timer = window.setTimeout(() => advancePlan(), delay);
+    return () => window.clearTimeout(timer);
+  }, [runningPlan, planBlock, pendingWeekReview, week, waitingForStory, needsRefill, maintaining]);
+
+  const senior = (() => {
+    if (!playerStats || !seniorActive || !(seniorDue || ordinaryCalendar.fastTrack)) return null;
+    const retired = !storyTags.includes("senior:finished");
+    const input = makePostInput(playerStats, retired, retired ? "退赛回班" : undefined, true);
+    if (postCareerInput) input.seniorThread = postCareerInput.seniorThread;
+    const state = postCareerState ? {
+      ...postCareerState, san: playerStats.san, mindset: playerStats.mindset, social: playerStats.social,
+      reasoning: playerStats.reasoning, familySupport: playerStats.familyBond, experiment: playerStats.experiment,
+      lastResult: undefined, lastResultMotion: undefined,
+    } : createPostCareer(input);
+    const midterm = weekOfDate(calendar.start, monthMonday(calendar.start.getFullYear() + 2, 11));
+    input.seniorMidtermAbsent = weekRecords.find(record => record.week === midterm)?.moments?.some(
+      moment => moment.kind === "absence" && moment.assessmentType === "school");
+    input.selectionAbsent = state.stage.startsWith("selection-") && healthExamAttendance(state.san, state.mindset,
+      { id: state.stage, title: "国家队选拔", type: "competition" }) === "unable";
+    return { input, state };
+  })();
+  const advanceSenior = (choiceId: string) => {
+    if (!senior || !seniorDue || !playerStats || eventResultNotice) return;
+    const { state, input } = senior;
+    const overrides = loadStoryTextOverrides();
+    const customize = (event: GameEvent) => applyStoryTextOverride(event, overrides);
+    const scene = getPostScene(state, input, customize);
+    const choice = scene.choices.find(c => c.id === choiceId);
+    if (!choice) return;
+    const next = termChoice(state, advancePostCareer(state, choiceId, input, customize));
+    if (next === state) return;
+    if (next.stage === "ending" || next.stage === "dropout-receipt") {
+      openPost(input, next);
+      return;
+    }
+    const stats = { ...playerStats, san: next.san, mindset: next.mindset, social: next.social,
+      familyBond: next.familySupport, reasoning: next.reasoning, experiment: next.experiment };
+    setPlayerStats(stats);
+    setPostCareerInput(input);
+    setPostCareerState(next);
+    const rank = state.stage.startsWith("selection-") && !input.selectionAbsent ? next.history.slice(state.history.length) : [];
+    const result = [next.lastResult, ...rank].filter(Boolean).join("\n\n");
+    if (result) setEventResultNotice({
+      title: scene.title, choice: choice.title, result, effects: actualEffectChanges(playerStats, stats),
+      motion: next.lastResultMotion ?? "fade",
+    });
+  };
+  const startFastTerm = () => {
+    if (senior && ordinaryCalendar.fastTrack && !seniorDue) openPost(senior.input, senior.state);
   };
 
   const saveDialog = saveManagerOpen ? (
@@ -8920,7 +9455,12 @@ export default function Home() {
     </div>
   ) : null;
 
-  const drawerEntries = deskContents(shopItems, keepsakeContext, keepsakes);
+  const gift = postCareerState?.classGift;
+  const drawerEntries = deskContents(shopItems, keepsakeContext, keepsakes)
+    .filter(item => !gift?.result || !(
+      (gift.id === passOnId && item.id === treasureTag + "dictionary") ||
+      (gift.id === passFaustId && item.id === treasureTag + "faust")
+    ));
   const keepsakeLauncher = (className?: string) => (
     <button className={className} onClick={() => setKeepsakeOpen(true)} aria-label="打开书桌抽屉">
       抽屉 <span>{drawerEntries.length}</span>
@@ -8928,7 +9468,7 @@ export default function Home() {
   );
   const rewardNotices = (includeAchievement = true) => (
     <div className="reward-notices">
-      {includeAchievement && achievementToast && (
+      {includeAchievement && showAchievement && achievementToast && (
         <aside className="achievement-toast" role="status">
           <span>ACHIEVEMENT UNLOCKED</span>
           <strong>◇ {achievementToast.title}</strong>
@@ -8971,7 +9511,9 @@ export default function Home() {
 
   const sortedAchievements = [...achievementDefinitions].sort((a, b) => {
     const unlockedDifference = Number(Boolean(unlockedAchievements[b.id])) - Number(Boolean(unlockedAchievements[a.id]));
-    return unlockedDifference || a.title.localeCompare(b.title, "zh-CN");
+    if (unlockedDifference) return unlockedDifference;
+    const recent = (id: string) => Date.parse(unlockedAchievements[id]?.split("|")[0]) || 0;
+    return recent(b.id) - recent(a.id) || a.title.localeCompare(b.title, "zh-CN");
   });
   const selectedAchievement = achievementDefinitions.find(
     (item) => item.id === selectedAchievementId,
@@ -9107,6 +9649,16 @@ export default function Home() {
     postCareerInput &&
     postCareerState
   ) {
+    const draft = postCareerState.classGift;
+    if (postCareerState.stage === "gaokao" && draft) {
+      return <LeavingDesk storageKey={giftKey} event={applyStoryTextOverride(deskGifts, loadStoryTextOverrides())} draft={draft}
+        dictionary={storyTags.includes(treasureTag + "dictionary")}
+        faust={storyTags.includes(treasureTag + "faust") && !storyTags.includes("treasure:gone:faust")}
+        edit={classGift => setPostCareerState({ ...postCareerState, classGift })}
+        finish={() => setPostCareerState(advancePostCareer({
+          ...postCareerState, history: [...postCareerState.history, draft.result ?? "", draft.words].filter(Boolean),
+        }, "gaokao-enter", postCareerInput))} />;
+    }
     return (
       <>
         <PostCareerScreen
@@ -9120,7 +9672,9 @@ export default function Home() {
           input={postCareerInput}
           onAdvance={(choiceId) =>
             setPostCareerState((current) =>
-              current
+              current?.stage === "gaokao" && choiceId === "gaokao-enter"
+                ? { ...current, classGift: { id: "", words: "" } }
+                : current
                 ? advancePostCareer(current, choiceId, postCareerInput,
                     (event) => applyStoryTextOverride(event, loadStoryTextOverrides()))
                 : current,
@@ -9196,7 +9750,7 @@ export default function Home() {
           </div>
           <button
             className="primary-button"
-            onClick={() => enterPostCareer(playerStats, false)}
+            onClick={startSeniorFall}
           >
             进入高三与大学录取 <span>→</span>
           </button>
@@ -9338,7 +9892,7 @@ export default function Home() {
                   <dd>{generated.paperSetter}</dd>
                 </div>
                 <div>
-                  <dt>家庭态度</dt>
+                  <dt>对竞赛的态度</dt>
                   <dd>{generated.familySupport}</dd>
                 </div>
                 <div>
@@ -9393,7 +9947,8 @@ export default function Home() {
                 <Stat name="心理韧性" value={selected.stats.resilience} />
                 <Stat name="SAN" value={selected.stats.san} />
                 <Stat name="家庭经济" value={selected.stats.familyWealth} />
-                <Stat name="家庭支持" value={selected.stats.familySupport} />
+                <Stat name="竞赛支持" value={selected.stats.familySupport} />
+                <Stat name="亲子关系" value={initialBond(generated.familyProfile.key) + selected.bondOffset} />
               </div>
               <div className="money-line">
                 <span>个人零花钱</span>
@@ -9419,6 +9974,31 @@ export default function Home() {
   }
 
   if (screen === "week") {
+    if (pendingWeekReview?.findStory && unreadFind && playerStats) {
+      const close = () => setPendingWeekReview({ ...pendingWeekReview, findStoryRead: true });
+      return <main className="shell week-review-shell">
+        {campusArt && <CampusArt playerGender={playerGender} scene={seasonalScene(calendarFor(generated.firstYear, pendingWeekReview.week).weekStart)} />}
+        <div className="desk-fiction-shade">
+          <section className="desk-fiction" role="dialog" aria-modal="true" aria-label={pendingWeekReview.findStory.title}
+            onKeyDown={e => { if (e.key === "Escape") close(); }}>
+            <div className="desk-fiction-label">第 {pendingWeekReview.week} 周　·　高三楼的旧物</div>
+            <DeskStory entry={pendingWeekReview.findStory} />
+            <button type="button" className="desk-fiction-close" ref={node => { node?.focus({ preventScroll: true }); }} onClick={close}>收起来</button>
+          </section>
+        </div>
+      </main>;
+    }
+    if (runningPlan && playerStats && !planBlock && !waitingForStory) {
+      return <main className="shell regular-passage">
+        {campusArt && <CampusArt playerGender={playerGender} scene={seasonalScene(calendar.weekStart)} />}
+        <section>
+          <span>{ordinaryCalendar.label} · 第 {week} 周</span>
+          <h1 aria-live="polite">{calendar.dateLabel}</h1>
+          <p>已过 {week - runningPlan.start} 周　SAN {formatNumber(playerStats.san)}　心态 {formatNumber(playerStats.mindset)}</p>
+          <button className="primary-button" onClick={() => stopPlan()}>停下来</button>
+        </section>
+      </main>;
+    }
     const selectedOpeningChoice = openingEvent.choices.find(
       (choice) => choice.id === firstChoice,
     );
@@ -9445,7 +10025,7 @@ export default function Home() {
 
           <section className={campusArt ? "week-layout illustrated-story" : "week-layout"}>
             <aside className="week-meta">
-              {campusArt && <CampusArt scene="summer-corridor" />}
+              {campusArt && <CampusArt scene={campus} />}
               <p className="kicker">初三毕业后的暑假</p>
               <h1>第 1 周</h1>
               <p>{generated.school}</p>
@@ -9543,12 +10123,17 @@ export default function Home() {
                 <strong>{effectPreview(eventResultNotice.effects)}</strong>
               </div>
             )}
-            <button
-              className="primary-button"
-              onClick={continueAfterEventResult}
-            >
+            {waitingForStory ? <div className="plan-result-actions">
+              <button className="plan-edit" onClick={() => {
+                stopPlan();
+                continueAfterEventResult();
+              }}>重新排这周</button>
+              <button className="primary-button" onClick={continueAfterEventResult}>
+                按原计划继续 <span>→</span>
+              </button>
+            </div> : <button className="primary-button" onClick={continueAfterEventResult}>
               把结果记下来 <span>→</span>
-            </button>
+            </button>}
           </section>
           </div>
         </main>
@@ -9576,10 +10161,10 @@ export default function Home() {
                   零花钱 <strong>¥{formatNumber(playerStats.pocketMoney)}</strong>
                 </span>
                 <span>
-                  家庭支持 <strong>{formatNumber(playerStats.familySupport)}</strong>
+                  亲子关系 <strong>{formatNumber(playerStats.familyBond)}</strong>
                 </span>
                 <span>
-                  此前申请 <strong>{allowanceRequestCount} 次</strong>
+              近六周申请 <strong>{recentRequests.length} 次</strong>
                 </span>
               </div>
             </aside>
@@ -9628,42 +10213,50 @@ export default function Home() {
     }
 
     if (pendingWeekReview && playerStats) {
+      const batch = planReport && planReport.from < planReport.until && pendingWeekReview.week === planReport.until
+        ? planReport : null;
+      const reviewed = calendarFor(generated.firstYear, pendingWeekReview.week);
+      const shownTags = pendingWeekReview.moments?.flatMap(m => m.effects?.tags ?? []) ?? [];
+      const reviewScene = shownTags.some(t => t.startsWith("access:count-")) ? "campus-office" :
+        shownTags.some(t => t.startsWith("access:")) ? "exam-recap" :
+        pendingWeekReview.moments?.some(m => m.kind === "assessment") ? "exam-recap" :
+        seasonalScene(reviewed.weekStart);
+      const bundle = batch ? weekRecords.filter(r => r.week >= batch.from && r.week <= batch.until) : [pendingWeekReview];
+      const changes = batch ? effectLabels.flatMap(([key, label]) => {
+        const value = batch.changes[key];
+        return typeof value === "number" && value ? [{ label, value }] : [];
+      }) : pendingWeekReview.changes;
       return (
         <main className="shell week-review-shell">
-          {campusArt && <CampusArt playerGender={playerGender} scene={seasonalScene(calendarFor(generated.firstYear, pendingWeekReview.week).weekStart)} />}
+          {campusArt && <CampusArt playerGender={playerGender} scene={reviewScene} />}
           <header className="topbar">
             <button className="brand-button" onClick={() => setScreen("origin")}>
               生竞人生
             </button>
             <div className="steps" aria-label="每周结算">
               <span className="step done">第 {pendingWeekReview.week} 周完成</span>
-              <span className="step active">本周回顾</span>
+              <span className="step active">{batch ? "计划回顾" : "本周回顾"}</span>
               <span className="step">第 {week} 周</span>
             </div>
             <div className="story-tools">{visualSettings}<span className="seed-chip">{seed}</span></div>
           </header>
 
           <section className="week-review-page">
-            <aside className="week-review-title">
-              <p className="kicker">WEEK {String(pendingWeekReview.week).padStart(2, "0")} · REVIEW</p>
-              <h1>{pendingWeekReview.headline}</h1>
-              <div className="week-review-san">
-                <span>结算后 SAN</span>
-                <strong>{formatNumber(pendingWeekReview.sanAfter ?? playerStats.san)}</strong>
-              </div>
-            </aside>
+            <WeekReviewTitle pendingWeekReview={batch ? {
+              week: batch.until, headline: `第 ${batch.from} 至 ${batch.until} 周 · 共 ${bundle.length} 周`,
+            } : pendingWeekReview} san={batch ? playerStats.san : pendingWeekReview.sanAfter ?? playerStats.san} />
 
             <div className="week-review-content">
               <section aria-label="时间安排">
                 <div className="week-review-actions">
-                  {(pendingWeekReview.fixedActions ?? []).map((item) => (
+                  {combineActions(bundle.flatMap(r => r.fixedActions ?? [])).map((item) => (
                     <div key={`fixed-${item.title}`}>
                       <span>固定</span>
                       <strong>{item.title}</strong>
-                      <small>{item.cost} 点</small>
+                      <small>{item.count > 1 ? `${item.count} 次 · ` : ""}{item.cost} 点</small>
                     </div>
                   ))}
-                  {(pendingWeekReview.chosenActions ?? []).map((item) => (
+                  {combineActions(bundle.flatMap(r => r.chosenActions ?? [])).map((item) => (
                     <div key={`chosen-${item.title}`}>
                       <span>自主</span>
                       <strong>{item.title}</strong>
@@ -9675,7 +10268,7 @@ export default function Home() {
                 </div>
               </section>
 
-              <section aria-label="发生过的事">
+              <section aria-label="发生过的事" hidden={!!batch || ((regularSchoolOnly || !!pendingWeekReview.findStory) && !pendingWeekReview.moments?.length)}>
                 {(pendingWeekReview.moments ?? []).length > 0 ? (
                   <div className="week-review-moments">
                     {(pendingWeekReview.moments ?? []).map((moment, index) => (
@@ -9688,6 +10281,7 @@ export default function Home() {
                               : "本周事件"}
                         </span>
                         <h3>{moment.title}</h3>
+                        {moment.schoolStanding && <p>{schoolResultLine(moment.schoolStanding)}</p>}
                         {moment.choice && <strong>你的选择：{moment.choice}</strong>}
                         {moment.result && <p>{moment.result}</p>}
                         {moment.effects && effectPreview(moment.effects) && (
@@ -9705,10 +10299,10 @@ export default function Home() {
               </section>
 
               <section>
-                <h2>属性变化</h2>
+                <h2>{batch ? "这段时间的净变化" : "属性变化"}</h2>
                 <div className="week-review-changes">
-                  {pendingWeekReview.changes.length > 0 ? (
-                    pendingWeekReview.changes.map((change) => (
+                  {changes.length > 0 ? (
+                    changes.map((change) => (
                       <span className={change.value > 0 ? "positive" : "negative"} key={change.label}>
                         {change.label} {change.value > 0 ? "+" : ""}
                         {formatNumber(change.value)}
@@ -9720,9 +10314,10 @@ export default function Home() {
                 </div>
               </section>
 
+              {planPause && <p role="status">{planPause}</p>}
               <button
                 className="primary-button week-review-continue"
-                onClick={() => setPendingWeekReview(null)}
+                onClick={() => { setRunningPlan(null); setPlanReport(null); setPendingWeekReview(null); }}
               >
                 继续处理第 {week} 周 <span>→</span>
               </button>
@@ -9873,6 +10468,7 @@ export default function Home() {
 
     if (pendingAssessment) {
       const provincialEstimate = pendingAssessment.provincialAttempt;
+      const schoolStanding = pendingAssessment.type === "school" ? schoolStandingFor(pendingAssessment, weekRecords) : undefined;
       const nationalResult = pendingAssessment.nationalAttempt;
       const isNationalTheory = pendingAssessment.nationalStage === "theory";
       const isNationalExperiment =
@@ -9958,7 +10554,7 @@ export default function Home() {
                     : isNationalExperiment && nationalResult
                         ? formatCompetitionPoints(nationalResult.finalScore)
                         : pendingAssessment.type === "school" &&
-                            pendingAssessment.totalScore
+                            typeof pendingAssessment.totalScore === "number"
                           ? `${formatNumber(schoolDisplayPoints(pendingAssessment.totalScore))} / 750`
                           : isProvincialMock &&
                               typeof pendingAssessment.totalScore === "number"
@@ -9981,7 +10577,7 @@ export default function Home() {
                               : ""
                           }`
                         : pendingAssessment.type === "school"
-                          ? `校内第 ${pendingAssessment.rank} / ${pendingAssessment.participants} · 当前阶段掌握 ${formatNumber(pendingAssessment.regularCoverage ?? 0)}%`
+                          ? `${schoolStanding ? schoolRankText(schoolStanding) : "暂无校内排名"} · 当前阶段掌握 ${formatNumber(pendingAssessment.regularCoverage ?? 0)}%`
                           : isProvincialMock &&
                               typeof pendingAssessment.totalScore === "number"
                             ? `得分率 ${formatNumber(provincialScoreRate(pendingAssessment.totalScore))}% · ${pendingAssessment.mockField ? "" : "预估"}第 ${pendingAssessment.rank} / ${pendingAssessment.participants}`
@@ -10122,6 +10718,8 @@ export default function Home() {
     }
 
     if (pendingEvent) {
+      const hunt = pendingEvent.hunt;
+      const board = hunt && treasureBoard(seed + pendingEvent.id, hunt);
       const EventReveal = /^national-[12]-award$/.test(pendingEvent.id) ? NationalRanking : Fragment;
       return (
         <main
@@ -10147,10 +10745,15 @@ export default function Home() {
             <div className="story-tools">{visualSettings}<span className="seed-chip">{seed}</span></div>
           </header>
 
-          <section className={campusArt ? "week-layout illustrated-story" : "week-layout"}>
+          {board && hunt ? <TreasureRoom key={seed + pendingEvent.id} {...board} motion={campusArt} onFinish={resolvePendingEvent}
+            onSearch={index => setPendingEvent(event => {
+              if (!event?.hunt || event.hunt.searched.length !== hunt.searched.length ||
+                  board.remaining <= 0 || board.desks[index]?.status !== "covered") return event;
+              return { ...event, hunt: { ...event.hunt, searched: [...event.hunt.searched, index] } };
+            })} /> : <section className={campusArt ? "week-layout illustrated-story" : "week-layout"}>
             <aside className="week-meta">
               {campusArt && <CampusArt playerGender={playerGender} scene={romanceSceneForEvent(pendingEvent, playerGender) ??
-                illustrationFor(pendingEvent.id, pendingEvent.title, calendar.weekStart)} />}
+            illustrationFor(pendingEvent.id, pendingEvent.title, calendar.weekStart, campus)} />}
               <p className="kicker">AN UNPLANNED MOMENT</p>
               <h1>第 {week} 周</h1>
 
@@ -10171,6 +10774,7 @@ export default function Home() {
             <EventReveal key={pendingEvent.id}>
               <article className="event-card">
                 <h2>{seedRivalText(pendingEvent.title, seed)}</h2>
+                {waitingForStory && <button className="plan-edit" onClick={() => stopPlan()}>暂停原计划</button>}
                 <StoryPassage
                   key={`${pendingEvent.id}-${week}`}
                   motion={eventStoryMotion(pendingEvent.id)}
@@ -10205,7 +10809,7 @@ export default function Home() {
                 </button>
               </article>
             </EventReveal>
-          </section>
+          </section>}
         </main>
       );
     }
@@ -10248,7 +10852,7 @@ export default function Home() {
                   <details key={record.week} open={index === 0}>
                     <summary>
                       <span>第 {record.week} 周</span>
-                      <strong>{record.headline}</strong>
+                      <strong>{journalHeadline(record)}</strong>
                       <small>SAN {formatNumber(record.sanAfter ?? 0)}</small>
                     </summary>
                     <div className="journal-record-grid">
@@ -10271,10 +10875,13 @@ export default function Home() {
                       </section>
                       <section>
                         <h2>事件与选择</h2>
+                        {record.findStory && <DeskStory entry={record.findStory} />}
                         {(record.moments ?? []).length > 0 ? (
                           (record.moments ?? []).map((moment, momentIndex) => (
                             <article key={`${momentIndex}-${moment.title}`}>
                               <strong>{moment.title}</strong>
+                              {moment.schoolScores && <span>{Object.entries(moment.schoolScores)
+                                .map(([subject, score]) => `${subject} ${formatNumber(schoolDisplayPoints(score))}`).join("　")}</span>}
                               {moment.choice && <span>{moment.choice}</span>}
                               {moment.result && <small>{moment.result}</small>}
                               {moment.effects && effectPreview(moment.effects) && (
@@ -10285,7 +10892,7 @@ export default function Home() {
                             </article>
                           ))
                         ) : (
-                          <p className="journal-none">没有记录到额外事件。</p>
+                          !record.findStory && <p className="journal-none">没有记录到额外事件。</p>
                         )}
                       </section>
                       <section>
@@ -10315,7 +10922,7 @@ export default function Home() {
     if (careerTab === "store" && playerStats) {
       return (
         <main className="shell planner-shell store-shell planner-overview-shell">
-          {campusArt && <CampusArt playerGender={playerGender} scene={weekPhase.isTraining ? "late-study" : seasonalScene(calendar.weekStart)} />}
+          {campusArt && <CampusArt playerGender={playerGender} scene={away ? "campus-evening" : "school-canteen"} />}
           {careerHeader}
 
           {keepsakeUi(false)}
@@ -10395,15 +11002,27 @@ export default function Home() {
       );
     }
 
-    if (regularSchoolOnly && ordinaryCalendar.gradeThree && playerStats) {
+    if (senior && seniorDue) {
+      return <>
+        <PostCareerScreen campusArt={campusArt} visualSettings={visualSettings}
+          collectionTools={<>{achievementLauncher()}{keepsakeLauncher()}{archiveLauncher()}</>}
+          notices={rewardNotices()} name={name} seed={seed} state={senior.state} input={senior.input}
+          onAdvance={advanceSenior} onOpenSaves={() => { refreshSaveSlots(); setSaveManagerOpen(true); }}
+          onRestart={() => setScreen("origin")} />
+        {saveDialog}
+        {achievementUi(false)}
+        {keepsakeUi(false)}
+      </>;
+    }
+    if (senior && ordinaryCalendar.fastTrack) {
       return (
         <main className="shell retired-ending">
+          {campusArt && <CampusArt playerGender={playerGender} scene={seasonalScene(calendar.weekStart)} />}
           <section className="retired-ending-card">
             <span className="ending-week">{calendar.dateLabel}</span>
-            <h1>高三开学</h1>
-            <p className="retired-lead">班群里发来了新课表。你把这两年用过的讲义分成两摞，先把明天头两节课要用的装进书包。</p>
-            <button className="primary-button" disabled={playerStats.san <= 0}
-              onClick={() => enterPostCareer(playerStats, true, "退赛回班", true)}>进入高三</button>
+            <h1>高三下学期</h1>
+            <p className="retired-lead">进教室才知道，寒假前排好的座位只坐半天。午饭后要把桌子拉开，门上已经贴好了一模考场号。</p>
+            <button className="primary-button" onClick={startFastTerm}>去看座位表</button>
           </section>
         </main>
       );
@@ -10414,11 +11033,12 @@ export default function Home() {
         <main
           className={`shell planner-shell rivals-shell planner-overview-shell ${weekPhase.isTraining ? "training-shell" : ""}`}
         >
-          {campusArt && <CampusArt scene="rivals-board" />}
+          {campusArt && <CampusArt scene={away || !ordinaryCalendar.inClass || week % 2 ? "rivals-board" : classroom(campus)} />}
           {careerHeader}
           {keepsakeUi(false)}
           {rewardNotices(false)}
           <RivalsPage
+            contact={access}
             stats={playerStats}
             week={week}
             seed={seed}
@@ -10439,6 +11059,8 @@ export default function Home() {
     }
 
     const abilityValues = playerStats ? competitionAbilities(playerStats) : [];
+    const lastSchoolScores = regularSchoolOnly ? weekRecords.findLast(record =>
+      record.moments?.some(moment => moment.schoolScores))?.moments?.find(moment => moment.schoolScores)?.schoolScores : undefined;
     const nextLeagueWeek = regularSchoolOnly ? undefined : [calendar.firstExamWeek, calendar.secondExamWeek].find((examWeek) => examWeek >= week);
     const visibleSupplementaryBooks = supplementaryBooks.filter((book) => book.module === selectedModule);
     const unlockedSupplementaryBooks = visibleSupplementaryBooks.filter((book) => playerStats?.supplementaryBookStudy[book.id]?.unlocked);
@@ -10452,7 +11074,7 @@ export default function Home() {
       <main
         className={`shell planner-shell planner-overview-shell ${weekPhase.isTraining ? "training-shell" : ""}`}
       >
-        {campusArt && <CampusArt playerGender={playerGender} scene={weekPhase.isTraining ? "late-study" : seasonalScene(calendar.weekStart)} />}
+        {campusArt && <CampusArt playerGender={playerGender} scene={plannerScene} />}
         {careerHeader}
 
         <section className="planner-overview" aria-label="本周概况">
@@ -10463,6 +11085,11 @@ export default function Home() {
             {archiveLauncher()}
           </div>
           {saveNotice && <p className="planner-save-notice" role="status">{saveNotice}</p>}
+            {regularSchoolOnly && planReport && <div className="plan-report" role="status">
+              <strong>{planPause} · 已执行 {planReport.until - planReport.from + 1} 周</strong>
+              <span>截至现在　{effectPreview(planReport.changes) || "没有数值变化"}</span>
+              <button onClick={() => setPlanReport(null)}>收起</button>
+            </div>}
           <div className="planner-overview-grid">
             <section className="planner-calendar" aria-label="日历">
               {campusArt && <CampusScene place="calendar" date={calendar.weekStart} />}
@@ -10506,8 +11133,30 @@ export default function Home() {
                 <progress value={totalFreePoints === 0 ? 1 : usedTime} max={totalFreePoints || 1} aria-label="本周自主时间已安排"
                   aria-valuetext={`已安排 ${usedTime} 点，共 ${totalFreePoints} 点`} />
               </div>
+              {regularSchoolOnly && (schedule.length === 0 && previousPlan
+                ? <button className="regular-repeat" onClick={() => setSchedule(previousPlan)}>沿用上周安排</button>
+                : schedule.length > 0 && !planBlock &&
+                  <div className="regular-run-actions">
+                    <button className="regular-repeat" onClick={() => startPlan("maintain")}>维持当前计划</button>
+                    <button className="regular-repeat" aria-label="按计划推进至下一事件" onClick={() => startPlan()}>到下一事件停</button>
+                  </div>)}
               {weeklyChallenge.tide !== 1 && <small>{weeklyChallenge.tide > 1 ? "涨潮 · 顺风" : "落潮 · 逆风"}</small>}
               {weeklyChallenge.focus > 0 && <small>本周专攻 · 模块 {weeklyChallenge.focus}</small>}
+              {reservedTime && (
+                <details className="subject-practice">
+                  <summary>和{relationshipName(reservedTime[0])} · {chosenTime ? waysToSpend[chosenTime] : "聊一会儿"}（已留 1 点）</summary>
+                  <div>
+                    {(Object.keys(waysToSpend) as TimeTogether[]).filter(key =>
+                      key !== "sorry" || reservedTime[1].conflict >= 1 || chosenTime === key).map(key => (
+                      <button type="button" key={key} aria-pressed={chosenTime === key} onClick={() => {
+                        const id = reservedTime[0];
+                        setRivalRelationships(current => ({ ...current, [id]: { ...current[id],
+                          plannedTime: key === chosenTime ? undefined : { week, choice: key } } }));
+                      }}>{chosenTime === key ? "✓ " : ""}{waysToSpend[key]}</button>
+                    ))}
+                  </div>
+                </details>
+              )}
               <details className="planner-plan-details">
                 <summary>安排明细</summary>
                 <div className="fixed-actions">
@@ -10533,7 +11182,7 @@ export default function Home() {
                       </small>
                     </details>
                   ))}
-                  {relationshipTimeCost > 0 && activePartnerEntry && (
+                  {!reservedTime && relationshipTimeCost > 0 && activePartnerEntry && (
                     <div><span>与{relationshipName(activePartnerEntry[0])}相处</span><strong>{relationshipTimeCost} 点</strong></div>
                   )}
                   {requiredConsultation && <div><span>心理咨询 · {requiredConsultation.by === "family" ? "家长安排" : requiredConsultation.by === "school" ? "学校安排" : "已预约"}</span>
@@ -10552,9 +11201,13 @@ export default function Home() {
                   )}
                 </div>
               </details>
-              {(weeklyBonusPoints > 0 || weeklyStudyBoost > 0) && (
+              {(weeklyBonusPoints > 0 || weeklyStudyBoost > 0 || drinkReserved || quietWeeks > 0) && (
                 <small className="weekly-item-bonus">
-                  道具 · 额外行动 +{weeklyBonusPoints} · 学习效率 +{(weeklyStudyBoost * 100).toFixed(0)}%
+                  {[weeklyBonusPoints > 0 && "额外行动 +" + weeklyBonusPoints,
+                    quietWeeks > 0 && "耳塞余 " + quietWeeks + " 周",
+                    weeklyStudyBoost > 0 && "学习效率 +" + (weeklyStudyBoost * 100).toFixed(0) + "%",
+                    drinkReserved && (drinkSaving ? "蓝罐 · 预计省 " + formatNumber(drinkSaving) + " SAN" : "蓝罐 · 暂不消耗")]
+                    .filter(Boolean).join(" · ")}
                 </small>
               )}
               <div className="schedule-total">
@@ -10588,6 +11241,9 @@ export default function Home() {
               <button type="button" onClick={() => detailedStatusRef.current?.close()} aria-label="关闭详细状态">×</button>
             </header>
             <div className="detailed-status-content">
+              {storyImpressions(storyTags).length > 0 && <p className="story-impressions">
+                {storyImpressions(storyTags).map(label => <span key={label}>{label}</span>)}
+              </p>}
               <div
                 className={`efficiency-meter ${playerStats.san < 45 ? "danger" : ""}`}
               >
@@ -10645,21 +11301,19 @@ export default function Home() {
                   </div>
                   <StatusNumber label="教练好感" value={playerStats.coachFavor} />
                   <StatusNumber label="同学好感" value={playerStats.peerFavor} />
-                  <StatusNumber
-                    label="家庭支持"
-                    value={playerStats.familySupport}
-                  />
+                  {!regularSchoolOnly && <StatusNumber label="竞赛支持" value={playerStats.familySupport} />}
+                  <StatusNumber label="亲子关系" value={playerStats.familyBond} />
                   {activePartnerEntry && (
                     <div className="close-relationship-status partner">
                       <span>恋人 · {relationshipName(activePartnerEntry[0])}</span>
                       <strong>好感 {formatNumber(activePartnerEntry[1].bond)}</strong>
                       <small>
-                        信任 {formatNumber(activePartnerEntry[1].trust)} · 每两周占用1点时间 ·
+                        信任 {formatNumber(activePartnerEntry[1].trust)} · {partnerUnavailable ? "这周没能碰上" : "约好相处时留1点"} ·
                         当前学习效率影响{" "}
                         {formatNumber(relationshipLearningBoost(rivalRelationships) * 100)}%
                       </small>
                       <button className="relationship-breakup-button" onClick={() => {
-                        const result = breakupRelationship(activePartnerEntry[1], week - activePartnerEntry[1].lastInteractionWeek >= 6 ? "peaceful" : "painful", week);
+                        const result = breakupRelationship(activePartnerEntry[1], "painful", week);
                         setRivalRelationships((current) => ({ ...current, [activePartnerEntry[0]]: result.relation }));
                         setPlayerStats((current) => current ? applyEffects(current, { san: result.san, mindset: result.mindset }) : current);
                         setStoryTags((current) => [...new Set([...current, "关系:分手", `关系:${activePartnerEntry[0]}:${result.peaceful ? "和平分手" : "主动分手"}`])]);
@@ -10700,6 +11354,7 @@ export default function Home() {
             <nav className="mobile-action-categories" aria-label="其他行动分类">
               {[ ["study", "专项"], ["regular", "常规"], ["relationship", "人际"], ["recovery", "恢复"], ...(playerStats?.experimentUnlocked ? [["experiment", "实验"]] : []) ]
                 .filter(([category]) => !regularSchoolOnly || !["study", "experiment"].includes(category))
+                .filter(([category]) => !hideClassContacts || category !== "relationship")
                 .filter(([category]) => !(weekPhase.isTraining && category === "regular"))
                 .map(([category, label]) => <button key={category} aria-pressed={activeMobileActionCategory === category} onClick={() => setMobileActionCategory(category)}>{label}</button>)}
             </nav>
@@ -10929,13 +11584,30 @@ export default function Home() {
                 ["regular", "额外常规学习"],
                 ["relationship", "人际关系"],
                 ["recovery", "恢复与摸鱼"],
-              ].filter(([category]) => !regularSchoolOnly || category !== "study").map(([category, label]) => (
+              ].filter(([category]) => (!regularSchoolOnly || category !== "study") &&
+                (!hideClassContacts || category !== "relationship")).map(([category, label]) => (
                 <section className="action-group" key={category} data-mobile-category={category}>
                   <h2>{label}</h2>
+                  {regularSchoolOnly && category === "regular" && (
+                    <details className="subject-practice">
+                      <summary>分科补弱 · 1 点行动　SAN −1</summary>
+                      <div>
+                        {subjectActions.map(action => {
+                          const subject = action.title.slice(0, 2);
+                          const last = lastSchoolScores?.[subject];
+                          return <button key={action.id} disabled={action.cost > remainingTime || exhaustionBlocks(action)}
+                            onClick={() => addAction(action)}>
+                            <strong>{action.title}</strong>
+                            {last !== undefined && <small>上次 {last} / {["语文", "数学", "英语"].includes(subject) ? 150 : 100}</small>}
+                          </button>;
+                        })}
+                      </div>
+                    </details>
+                  )}
                   <div className="action-grid">
-                    {(mayBookConsultation ? [...weeklyActions, consultationAction] : weeklyActions)
+                    {(mayBookConsultation ? [...availableActions, consultationAction] : availableActions)
                       .filter((action) => !regularSchoolOnly || regularActionAllowed(action))
-                      .concat(regularSchoolOnly ? regularSchoolActions : [])
+                      .concat(regularSchoolOnly ? returnActions : [])
                       .filter(
                         (action) =>
                           action.category === category &&
@@ -10947,7 +11619,7 @@ export default function Home() {
                           : undefined;
                         const displayedAction = slack
                           ? { ...action, cost: slack.cost, effects: { san: slack.san, mindset: slack.mindset } }
-                          : action;
+                          : withFamilyPreview(action);
                         const cannotAfford =
                           (action.effects.pocketMoney ?? 0) < 0 &&
                           (playerStats?.pocketMoney ?? 0) +
@@ -10960,7 +11632,7 @@ export default function Home() {
                             note={slack ? "刷视频、闲聊或发呆。" : action.description}
                             onSelect={() => addAction(action)}
                             disabled={displayedAction.cost > remainingTime || cannotAfford || exhaustionBlocks(displayedAction) ||
-                              displayedAction.id === "psychology-consultation" && schedule.some((item) => item.id === displayedAction.id)}
+                              ["family-time", "psychology-consultation", badmintonAction.id].includes(displayedAction.id) && schedule.some((item) => item.id === displayedAction.id)}
                           />
                         );
                       })}
@@ -10984,7 +11656,7 @@ export default function Home() {
                 <span>问父母要点钱</span>
                 {allowanceLevel && (
                   <small className="allowance-outlook">
-                    当前家庭支持 {formatNumber(playerStats.familySupport)}
+                    当前亲子关系 {formatNumber(playerStats.familyBond)}
                     <strong data-tone={allowanceLevel.tone}>成功率{allowanceLevel.label}</strong>
                     <span>（¥{typicalAllowance.amount} 档）</span>
                   </small>
@@ -10998,7 +11670,7 @@ export default function Home() {
                     stage: retirementStageFor(
                       week,
                       storyTags,
-                      nationalAttempts,
+                      announcedNationals,
                     ),
                     step: 0,
                     initiatedBy: "self",
@@ -11028,7 +11700,7 @@ export default function Home() {
   return (
     <main className={campusArt ? "shell school-cover" : "shell"}>
       <header className="topbar">
-        {campusArt && <CampusArt scene="summer-corridor" />}
+        {campusArt && <CampusArt scene={campus} />}
         <div className="origin-brand-credit">
           <button className="brand-button">生竞人生</button>
           <span className="origin-byline" lang="en">by Faustian</span>
@@ -11155,7 +11827,7 @@ export default function Home() {
           </div>
 
           <div className="compact-stats">
-            <CompactStat name="家庭支持" value={selected.stats.familySupport} />
+            <CompactStat name="竞赛支持" value={selected.stats.familySupport} />
             <CompactStat name="学校支持" value={selected.stats.schoolSupport} />
             <CompactStat name="中考基础指数" value={selected.stats.academics} />
             <CompactStat name="SAN" value={selected.stats.san} />
@@ -11222,7 +11894,19 @@ export default function Home() {
   );
 }
 
+function DeskStory({ entry }: { entry: TreasureMemory }) {
+  const impressions = storyImpressions(entry.effects.tags ?? []);
+  return <div className="desk-story">
+    <TreasureIcon item={entry.item} size={68} />
+    <h3>{entry.title}</h3>
+    <p>{entry.result}</p>
+    {impressions.length > 0 && <p className="story-impressions">{impressions.map(label => <span key={label}>{label}</span>)}</p>}
+    {effectPreview(entry.effects) && <small>{effectPreview(entry.effects)}</small>}
+  </div>;
+}
+
 function RivalsPage({
+  contact,
   stats,
   week,
   seed,
@@ -11251,6 +11935,7 @@ function RivalsPage({
   provincialAttempts: ProvincialAttempt[];
   nationalAttempts: NationalAttempt[];
   onStudy: (rival: Rival, personalContact: boolean) => void;
+  contact?: ContactWindow;
   onBack: () => void;
 }) {
   const rivals = rivalsForSeed(seed);
@@ -11332,7 +12017,8 @@ function RivalsPage({
                   const career = rivalCareer(rival, seed, week, identity.personalityKey,
                     provincialAttempts.find(a => a.attemptNumber === 1), retiredRivalWeeks[rival.id]);
                   const hasRetired = career?.retiredWeek !== undefined || retiredRivalIds.includes(rival.id);
-                  const chatOnly = regularSchoolOnly || hasRetired || !rival.scope.startsWith("school-");
+                  const channel = contact?.channel(rival) ?? (rival.scope.startsWith("school-") ? "face" : "online");
+                  const chatOnly = regularSchoolOnly || hasRetired || channel !== "face";
                   const needsContact = !personalContact && Boolean(externalRelationshipProfile(rival.id));
                   const appeared = personalContact || week >= rival.revealWeek;
                   const unlocked = personalContact || (appeared && stats.social >= rival.revealSocial);
@@ -11342,7 +12028,7 @@ function RivalsPage({
                   const strengthKnown = stats.social >= rival.revealSocial + 8;
                   const boundary = relationships[rival.id]?.friendshipBoundary;
                   const canStudy =
-                    !boundary && unlocked && !needsContact && (chatOnly ? lowSanAllowsAction(stats.san, "relationship") :
+                    !boundary && channel !== "closed" && unlocked && !needsContact && (chatOnly ? lowSanAllowsAction(stats.san, "relationship") :
                       stats.peerFavor >= 18 && lowSanAllowsAction(stats.san, "study")) && remainingTime >= 1;
                   const snapshot = rivalSnapshot(
                     rival,
@@ -11415,7 +12101,7 @@ function RivalsPage({
                               <dd>
                                 {relationshipRoute}
                                 {!boundary && relationship.meaningfulInteractions >= 2 &&
-                                  week - relationship.lastMeaningfulWeek >= 5 && " · 最近少联系"}
+                                  availableSilence(relationship, week) >= 5 && " · 最近少联系"}
                               </dd>
                             </div>
                             <div>
@@ -11451,7 +12137,8 @@ function RivalsPage({
                               }, chatOnly)
                             }
                           >
-                            {needsContact ? "还没留下联系方式" : chatOnly
+                            {needsContact ? "还没留下联系方式" : channel === "closed"
+                              ? contact?.online ? "这周作息错开了" : "这周没法联系" : chatOnly
                               ? remainingTime < 1 ? "本周已无时间" : `找${identity.name}聊会儿 · 1点`
                               : stats.san <= 0
                               ? "先休息，再约学习"
@@ -11569,11 +12256,12 @@ function PostCareerScreen({
 }) {
   const [postOverrides] = useState(() => loadStoryTextOverrides());
   const scene = getPostScene(state, input, (event) => applyStoryTextOverride(event, postOverrides));
+  const form = scene.form;
   // The next chapter reuses this screen. On a phone the old button can be
   // a full viewport below the new title, especially after entering the exam.
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
-  }, [state.stage]);
+  }, [state.stage, scene.title]);
   const subjects = Object.entries(state.subjects) as Array<
     [PostSubject, number]
   >;
@@ -11602,10 +12290,11 @@ function PostCareerScreen({
             "midterm",
             "family-midterm",
             "selection-experiment",
-            "mock1",
+            "horizon-draft",
           ].includes(chapterStage)
         ? "高三上"
         : [
+              "mock1",
               "application",
               "recommendation-choice",
               "second-review",
@@ -11651,7 +12340,7 @@ function PostCareerScreen({
         <aside className="post-status">
           <p className="folio">FINAL SCHOOL YEARS</p>
           <h2>{name}</h2>
-          <div className="post-route-chip">{routeLabel}</div>
+          <div className="post-route-chip">{state.admission?.routeLabel ?? routeLabel}</div>
           <div className="post-vitals">
             <div>
               <span>六科知识基准</span>
@@ -11717,7 +12406,7 @@ function PostCareerScreen({
           <p className="kicker">{scene.kicker}</p>
           <h1>{scene.title}</h1>
           <StoryPassage
-            key={state.stage}
+              key={state.stage + ":" + scene.title}
             motion={postCareerStoryMotion(state, input)}
             lines={[
               { text: scene.lead, className: "post-scene-lead" },
@@ -11793,10 +12482,31 @@ function PostCareerScreen({
               <span>录取通知书</span>
               <h2>{state.admission.school}</h2>
               <p>{state.admission.major}</p>
-              <small>{state.admission.routeLabel}</small>
+              <small>{[state.admission.city, state.admission.routeLabel].filter(Boolean).join(" · ")}</small>
+              {state.admission.admitted && state.admission.school === "之江大学" && (
+                <div className="zhijiang-greeting">欢迎报考浙江大学</div>
+              )}
             </article>
           )}
 
+          {form && (
+            <fieldset className="university-form">
+              <legend>{state.stage === "application" ? "保送与强基意向" : "普通批志愿"}</legend>
+              {([
+                ["city", "城市", "不限城市", form.cities],
+                ["school", "学校", "按志愿推荐", form.schools],
+                ["major", "专业", "按所长推荐", form.majors],
+              ] as const).map(([key, label, auto, options]) => (
+                <label key={key}>
+                  {label}
+                  <select value={form.wish[key] ?? ""} onChange={e => onAdvance("wish-" + key + ":" + e.target.value)}>
+                    <option value="">{auto}</option>
+                    {options.map(value => <option key={value} value={value}>{value}</option>)}
+                  </select>
+                </label>
+              ))}
+            </fieldset>
+          )}
           <div className="post-choices">
             {scene.choices.map((choice, index) => (
               <button key={choice.id} onClick={() => onAdvance(choice.id)}>

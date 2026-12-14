@@ -17,6 +17,15 @@ export function temperamentFor(value: Partial<Temperament> | undefined, draw: (k
 
 export function habitChoice(t: Temperament, id: string): Temperament {
   switch (id) {
+    case "ink-page-print": case "ink-flip-script": case "origin-serial-elite-school-turn-voice":
+    case "origin-serial-coach-family-turn-meal":
+      return { ...t, company: toward(t.company, 1, 0.22) };
+    case "ink-page-private": case "ink-flip-draw": case "origin-serial-wealthy-family-turn-alone":
+      return { ...t, company: toward(t.company, 0, 0.22) };
+    case "origin-serial-top-scorer-turn-blank":
+      return { ...t, sensitivity: toward(t.sensitivity, 0, 0.2) };
+    case "origin-serial-county-school-turn-wait":
+      return { ...t, haste: toward(t.haste, 0, 0.2) };
     case "habit-clock": return { ...t, haste: toward(t.haste, 1, 0.47) };
     case "habit-pencil": return { ...t, haste: toward(t.haste, 0, 0.47) };
     case "habit-swap": return { ...t, company: toward(t.company, 1, 0.36), haste: toward(t.haste, 0.42, 0.28) };

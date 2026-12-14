@@ -1,4 +1,11 @@
 import { campusStoryEpilogue } from "./campus-stories.ts";
+import { classmateStoryEpilogue } from "./classmate-stories.ts";
+import { returnStoryEpilogue } from "./return-stories.ts";
+import { schoolSerialEpilogue } from "./school-serials.ts";
+import { originSerialEpilogue } from "./origin-serials.ts";
+import { whyMemory } from "./why-biology.ts";
+import { inkEpilogue } from "./ink-stories.ts";
+import { confidantEpilogue } from "./confidant-serials.ts";
 import { challengeEpilogue } from "./challenge-start.ts";
 import { realTraitMemory } from "./real-trait-stories.ts";
 import { strayMemory } from "./stray-stories.ts";
@@ -568,6 +575,18 @@ export function buildFutureEpilogue(input: FutureEpilogueInput): FutureEpilogue 
   if (fantasy) paragraphs.push(fantasy);
   paragraphs.push(...lifeMemoryParagraphs(input));
   paragraphs.push(...campusStoryEpilogue(input.lifeTags));
+  paragraphs.push(...originSerialEpilogue(input.lifeTags), ...schoolSerialEpilogue(input.lifeTags ?? []));
+  if (!input.abnormal && input.lifeTags?.includes("access:shared")) {
+    paragraphs.push("教练说，照着你留下的跨校讲题报名办法，头一个来交题的高一学生找了半天才摸到竞赛教室。第二天他又来了，借走那页纸，在背面画了张地图，起点选在全校都找得着的地方：食堂卖烤肠的窗口。");
+  } else if (!input.abnormal && input.lifeTags?.includes("access:tried")) {
+    paragraphs.push("跨校讲题那回，你把题留给了自己。后来每想到一种问法，你就在旁边记下日期，头几行连星期几都写得清清楚楚，最后一行只写了六个字：「等水开的时候。」");
+  }
+  const oldQuestion = !input.abnormal && whyMemory(input.lifeTags ?? []);
+  if (oldQuestion) paragraphs.push(oldQuestion);
+  const ink = inkEpilogue(input.lifeTags ?? []);
+  if (ink) paragraphs.push(ink);
+  paragraphs.push(...confidantEpilogue(input.lifeTags));
+  paragraphs.push(...returnStoryEpilogue(input.lifeTags ?? []), ...classmateStoryEpilogue(input.lifeTags ?? []));
   const commute = strayMemory(input.lifeTags ?? []) || realTraitMemory(input.lifeTags ?? []) || challengeEpilogue(input.lifeTags ?? []);
   if (commute) paragraphs.push(commute);
   if (input.lifeTags?.includes("预订光荣榜")) {

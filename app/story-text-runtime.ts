@@ -1,5 +1,7 @@
 import { optionalSchoolPeers, rivals, weeklySocialEvents, type GameEvent } from "./game-data";
+
 import bundledStoryTextOverrides from "./default-story-overrides.json";
+
 export type StoryTextOverride = {
   title?: string;
   body?: string[];
@@ -8,13 +10,15 @@ export type StoryTextOverride = {
 };
 
 const BUNDLED_STORY_TEXT_OVERRIDES = bundledStoryTextOverrides as Record<string, StoryTextOverride>;
+
 const roster = [...rivals, ...optionalSchoolPeers];
+
 const canonicalNames = new Map(roster.map(({ id, name }) => [id, name]));
+
 const roleKeys = ["NPC", "NPC2", "亲近的人", "恋人", "挚友", "赛场对手"] as const;
+
 const genericRoles = new Set(["对方", "同队选手", ...roleKeys]);
 
-// The oldest weekly scenes mention people in prose, not in their ids. Keep
-// their roles in first-appearance order, even if an edit reverses the names.
 const weeklyCast = new Map(weeklySocialEvents.map(event => {
   const copy = [event.title, ...event.body, ...event.choices.flatMap(c => [c.title, c.result])].join(" ");
   const cast = roster.filter(r => copy.includes(r.name))
@@ -88,6 +92,8 @@ function eventNameBindings(event: GameEvent, npcNames: Record<string, string>) {
     const value = event.textVariables?.[key];
     if (value && !genericRoles.has(value) && !aliases.has(value)) aliases.set(value, "{" + key + "}");
   }
+  const school = event.textVariables?.学校;
+  if (school && school.length >= 4 && /(?:中学|学校|书院|高中)$/.test(school)) aliases.set(school, "{学校}");
   return aliases;
 }
 
@@ -100,10 +106,6 @@ function restoreNames(event: GameEvent, aliases: Map<string, string>) {
   return aliases.size ? replaceEventText(event, nameReplacer(aliases)) : event;
 }
 
-// A pre-fix export may have copied a rendered paragraph back into the file.
-// Recover a missing alias only if the *entire* surrounding sentence still
-// matches the source and the placeholder is unambiguous. Never search for
-// plausible surnames in unrelated author prose.
 function recoverCopiedName(template: GameEvent, edited: StoryTextOverride, names: Map<string, string>) {
   const inspect = (source?: string, text?: string) => {
     if (!source || !text || text === source) return;

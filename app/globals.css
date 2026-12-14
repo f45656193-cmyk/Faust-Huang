@@ -2955,6 +2955,50 @@ input:focus-visible {
   color: var(--green);
 }
 
+.university-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
+  gap: 12px;
+  min-width: 0;
+  margin: 24px 0 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
+}
+
+.university-form legend {
+  padding: 0 0 10px;
+  font-family: var(--font-serif);
+  font-size: 1.15rem;
+}
+
+.university-form label {
+  min-width: 0;
+  font-size: 0.92rem;
+}
+
+.university-form select {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 5px;
+  padding: 8px;
+  font: inherit;
+  font-size: 1rem;
+  color: #153d35;
+  background: #faf5e9;
+  border: 1px solid #758d80;
+  border-radius: 6px;
+}
+
+.zhijiang-greeting {
+  margin: 22px auto 0;
+  padding-top: 18px;
+  border-top: 1px solid #214c7238;
+  font: 600 clamp(1.1rem, 3vw, 1.5rem)/1.6 var(--font-serif);
+  letter-spacing: 0.1em;
+  color: #184a75;
+}
+
 .admission-letter {
   max-width: 690px;
   margin-top: 34px;
@@ -4999,6 +5043,8 @@ body:has(.keepsake-modal[open]) { overflow: hidden; }
 .detailed-status-header h2 { margin: 0; font-size: 1.45rem; }
 .detailed-status-header button { min-width: 44px; font-size: 1.3rem; }
 .detailed-status-content { overflow: auto; min-height: 0; overscroll-behavior: contain; padding: 0 1rem 0.8rem; }
+.story-impressions { display: flex; gap: .4rem; flex-wrap: wrap; margin: .5rem 0; }
+.story-impressions span { color: var(--ink); border: 1px solid currentColor; border-radius: .4rem; padding: .24rem .55rem; }
 .detailed-status-content .status-section > p { color: var(--ink); font-size: 0.95rem; letter-spacing: normal; }
 .status-abilities { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 0.65rem; align-items: center; }
 .status-ability-values .planner-stat { grid-template-columns: 4.5rem minmax(0, 1fr) 3.2rem; }
@@ -5440,6 +5486,10 @@ html[data-san-atmosphere] .visual-novel-result { box-shadow: var(--shadow); }
 .school-print > span { background: center 54% / cover no-repeat; }
 .school-print[data-print="late-study"] > span { background-position: 22% 55%; }
 .school-print[data-print="summer-corridor"] > span { background-position: 58% 60%; }
+.school-print[data-print="campus-screen"] > span { background-position: 72% 42%; }
+.school-print[data-print="campus-stream"] > span { background-position: 69% 40%; }
+.school-print[data-print="campus-county"] > span { background-position: 39% 58%; }
+.school-print[data-print="campus-private"] > span { background-position: 60% 50%; }
 .school-print::after { content: ""; background: var(--print-shade, transparent); }
 .school-cover { --inset: 4vw; }
 .school-cover > .topbar:has(.origin-brand-credit) {
@@ -6584,3 +6634,82 @@ html[data-san-atmosphere] .planner-overview-shell > .school-print::after {
   63%,100% { transform: translateX(-60%); }
 }
 @keyframes level-meter { 0%,40%,76%,100% { opacity: .08; } 28%,52%,82% { opacity: .93; } }
+
+.planner-week-plan .regular-repeat,
+.subject-practice button {
+  background: #faf5e9dc;
+  color: #173d31;
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid #1d523f65;
+  padding: .45rem .65rem;
+  line-height: 1.45;
+  white-space: normal;
+}
+.planner-week-plan .regular-repeat {
+  font-size: .93rem;
+  background: #164e3d;
+  color: #fff9e9;
+  margin: .4rem 0;
+}
+.subject-practice { margin: .5rem 0; }
+.regular-run-actions, .plan-result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem;
+  align-items: center;
+  margin-block: .6rem;
+}
+.regular-run-actions .regular-repeat, .plan-result-actions > button {
+  flex: 1 1 8rem;
+  margin: 0;
+}
+.regular-run-actions .regular-repeat + .regular-repeat,
+.plan-edit, .plan-report button {
+  background: #fffaeef2;
+  color: #154939;
+  border: 1px solid #28725866;
+  min-height: 44px;
+  padding: .5rem .7rem;
+}
+.plan-report {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .6rem;
+  align-items: center;
+  background: #143e33eb;
+  color: #fff9ed;
+  padding: .55rem .8rem;
+}
+.plan-report span { flex: 1 1 14rem; }
+.week-review-shell section[hidden] { display: none; }
+.subject-practice summary {
+  background: #164e3df2;
+  color: #fff9e9;
+  padding: .8rem;
+  cursor: pointer;
+}
+.subject-practice > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: .4rem;
+  padding-top: .4rem;
+}
+.subject-practice button { text-align: left; }
+.subject-practice button small { display: block; margin-top: .2rem; }
+.subject-practice button:disabled { opacity: .65; }
+.regular-passage {
+  min-height: 90svh;
+  display: grid;
+  place-items: center;
+}
+.regular-passage > section {
+  position: relative;
+  background: #123f34e8;
+  color: #fff9e9;
+  padding: clamp(1rem, 5vw, 3rem);
+  width: min(26rem, 100%);
+}
+.regular-passage h1 { color: inherit; margin: 1rem 0; }
+.regular-passage .primary-button { margin-top: 1.5rem; width: 100%; border: 1px solid; }

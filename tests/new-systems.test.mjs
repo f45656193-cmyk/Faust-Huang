@@ -83,11 +83,19 @@ test("最新续玩跳过损坏、空档和未知版本，长档仍保留原始�
 });
 
 test("开发者更新日志保持倒序且本次内容已登记", () => {
-  assert.ok(developerChangelog.length >= 2);
-  assert.equal(developerChangelog[0].version, "1.3.0-dev");
-  assert.ok(developerChangelog[0].items.some((item) => item.includes("小卖部") && item.includes("图标")));
-  assert.ok(developerChangelog[0].items.some((item) => item.includes("书桌抽屉")));
-  assert.equal(developerChangelog[1].version, "1.2.0");
-  assert.ok(developerChangelog[1].items.some((item) => item.includes("心理韧性")));
-  assert.ok(developerChangelog[1].items.some((item) => item.includes("后日谈")));
+  const [latest, campus, growth] = developerChangelog;
+  assert.equal(latest.version, "1.4.0");
+  assert.ok(latest.date > campus.date);
+  const notes = latest.items.join("\n");
+  for (const word of ["住校", "走读", "手机", "异地", "雅思", "香港", "澳门", "退赛"]) {
+    assert.ok(notes.includes(word), word);
+  }
+  assert.equal(campus.version, "1.3.0");
+  assert.equal(campus.date, "2026-12-13");
+  assert.equal(campus.items.length, 5);
+  assert.ok(campus.items.some((item) => item.includes("小卖部") && item.includes("图标")));
+  assert.ok(campus.items.some((item) => item.includes("书桌抽屉")));
+  assert.equal(growth.version, "1.2.0");
+  assert.ok(growth.items.some((item) => item.includes("心理韧性")));
+  assert.ok(growth.items.some((item) => item.includes("后日谈")));
 });

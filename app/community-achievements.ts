@@ -124,6 +124,14 @@ export const communityAchievementDefinitions: CommunityAchievementDefinition[] =
   { id: "golden-mother", title: "金母", description: "东亚原生家庭这一块。", creditedBy: "聿", category: "关系" },
 ];
 
+export type StandingsSnapshot = {
+  coachFavor: number;
+  peerFavor: number;
+  familySupport: number;
+  activeTeamSize: number;
+  commandGodUnlocked?: boolean;
+};
+
 export type AchievementCheckContext = {
   week: number;
   stats: {
@@ -145,9 +153,14 @@ export type AchievementCheckContext = {
   actionCounts: Record<string, number>;
   currentWeekUses: Record<string, number>;
   chocolateStreak: number;
-  weekRecords: Array<{ week: number; changes: Array<{ label: string; value: number }>; sanAfter?: number }>;
+  weekRecords: Array<{ week: number; changes: Array<{ label: string; value: number }>; sanBefore?: number; sanAfter?: number }>;
   provincialAttempts: Array<{
     attemptNumber: 1 | 2;
+    examWeek?: number;
+    masteryAtExam?: number;
+    maxModuleAtExam?: number;
+    enteredTeam?: boolean;
+    atList?: StandingsSnapshot;
     finalRank?: number;
     finalAward?: string;
     finalScore?: number;
@@ -157,6 +170,7 @@ export type AchievementCheckContext = {
   nationalAttempts: Array<{
     attemptNumber: 1 | 2;
     theoryRank: number;
+    atAward?: StandingsSnapshot;
     finalRank: number | null;
     medal: string;
     qualifiedForExperiment: boolean;
@@ -178,6 +192,13 @@ export type AchievementCheckContext = {
 const hasAny = (tags: string[], candidates: string[]) =>
   candidates.some((tag) => tags.includes(tag));
 
+export function lowMasteryEntry(attempts: AchievementCheckContext["provincialAttempts"], tags: readonly string[]) {
+  // Old versions recorded an explicit flag at the exam, but saved only the mean.
+  return attempts.find(attempt => attempt.maxModuleAtExam !== undefined
+    ? attempt.maxModuleAtExam <= 30
+    : tags.includes("低掌握参加省赛") && (attempt.masteryAtExam ?? 0) <= 30);
+}
+
 export function communityAchievementConditions(ctx: AchievementCheckContext) {
   const { stats, storyTags: tags, actionCounts, provincialAttempts, nationalAttempts } = ctx;
   const enteredTeam = hasAny(tags, ["第1次省赛-进入省队", "第2次省赛-进入省队"]);
@@ -185,17 +206,30 @@ export function communityAchievementConditions(ctx: AchievementCheckContext) {
   const nationalTeam = Boolean(ctx.postCareer?.nationalSelection?.selected);
   const first = provincialAttempts.find((attempt) => attempt.attemptNumber === 1);
   const second = provincialAttempts.find((attempt) => attempt.attemptNumber === 2);
-  const latestNational = [...nationalAttempts].sort((a, b) => b.attemptNumber - a.attemptNumber)[0];
+  // Tags are appended in event order, even when two choices share a week.
+  // Compare with each year's actual result, never the player's current week.
+  const happenedBefore = (cause: string, result: string) => {
+    const from = tags.indexOf(cause);
+    const to = tags.indexOf(result);
+    if (from < 0 || to < 0) return false;
+    const dated = (tag: string) => {
+      const prefix = "tag-week:" + tag + ":";
+      return Number(tags.find(t => t.startsWith(prefix))?.slice(prefix.length));
+    };
+    const left = dated(cause), right = dated(result);
+    return left && right && left !== right ? left < right : from < to;
+  };
   const lastFour = ctx.weekRecords.slice(-4);
-  const monthlySanLoss = lastFour.length >= 4
-    ? (lastFour[0].sanAfter ?? stats.san) - (lastFour.at(-1)?.sanAfter ?? stats.san)
-    : 0;
+  const previous = ctx.weekRecords.at(-5);
+  const startSan = previous && previous.week + 1 === lastFour[0]?.week
+    ? previous.sanAfter ?? lastFour[0]?.sanBefore : lastFour[0]?.sanBefore;
+  const endSan = lastFour.at(-1)?.sanAfter;
+  const monthlySanLoss = lastFour.length === 4 && startSan != null && endSan != null &&
+    lastFour.every((r, i) => r.week === lastFour[0].week + i) ? startSan - endSan : 0;
   const allCommunityExceptFaust = communityAchievementDefinitions
     .filter((item) => item.id !== "faust")
     .every((item) => Boolean(ctx.unlocked[item.id]));
-  const allModulesAtMost30 = [stats.module1, stats.module2, stats.module3, stats.module4]
-    .every((value) => value <= 30);
-  const highCoach = stats.coachFavor >= 35;
+  const onTeam = provincialAttempts.filter(attempt => attempt.enteredTeam && attempt.atList);
   const lowProvinceResult = (attempt?: typeof first) =>
     Boolean(attempt && ["省三等奖", "未获奖"].includes(attempt.finalAward ?? ""));
 
@@ -236,32 +270,36 @@ export function communityAchievementConditions(ctx: AchievementCheckContext) {
       return attempt.finalScore - runnerUp >= 5;
     }),
     faust: allCommunityExceptFaust,
-    "eat-no-pressure": latestNational?.medal === "金牌" && tags.includes("曾被家长或教练劝退"),
-    "sword-holder": enteredTeam && ctx.activeTeamSize <= 1,
+    "eat-no-pressure": nationalAttempts.some(a => a.medal === "金牌" &&
+      happenedBefore("曾被家长或教练劝退", `第${a.attemptNumber}次国赛-金牌`)),
+    "sword-holder": onTeam.some(a => a.atList!.activeTeamSize === 1),
     "x-god": stats.slackDependence >= 9,
     oritis: nationalAttempts.some((attempt) => attempt.experimentRank === 1 && (attempt.sanAtExam ?? 100) < 45),
-    "middle-finger": lowProvinceResult(first) && tags.includes("第2次省赛-进入省队") && latestNational?.medal === "金牌",
+    "middle-finger": lowProvinceResult(first) && tags.includes("第2次省赛-进入省队") &&
+      nationalAttempts.some(a => a.attemptNumber === 2 && a.medal === "金牌"),
     "no-watching": tags.includes("一周全部摸鱼"),
-    "command-god": highCoach && enteredTeam,
-    "command-district": highCoach && [first, second].some(lowProvinceResult),
-    furioso: Boolean(ctx.unlocked["command-god"]) && trainingTeam,
+    "command-god": onTeam.some(a => a.atList!.coachFavor >= 35),
+    "command-district": provincialAttempts.some(a => lowProvinceResult(a) && (a.atList?.coachFavor ?? 0) >= 35),
+    furioso: nationalAttempts.some(a => a.atAward?.commandGodUnlocked === true && (a.finalRank ?? 999) <= 50),
     "dream-end":
       second?.finalRank === (second?.teamPlaces ?? Number.NEGATIVE_INFINITY) + 1,
     outsider: lowProvinceResult(first) && lowProvinceResult(second),
     "kill-kill-kill":
       tags.includes("低SAN时被教练劝退") && tags.includes("已退赛"),
-    revival: tags.includes("关系:分手") && enteredTeam,
+    revival: [1, 2].some(n => happenedBefore("关系:分手", `第${n}次省赛-进入省队`)),
     "solo-walk": enteredTeam && (actionCounts["rival-study"] ?? 0) === 0,
     "tiger-shark": enteredTeam && tags.includes("挚友一同进入省队"),
     "new-world": tags.includes("幻想乡:加入"),
     "elysian-realm": (actionCounts["fantasy-chat"] ?? 0) >= 12,
-    "bio-degree-ability": tags.includes("幻想乡:加入") && trainingTeam,
+    "bio-degree-ability": nationalAttempts.some(a => (a.finalRank ?? 999) <= 50 &&
+      happenedBefore("幻想乡:加入", `第${a.attemptNumber}次国赛-${a.medal}`)),
     "first-rain": tags.includes("achievement:first-rain"),
-    "spider-thread": trainingTeam && stats.familySupport <= 5 && stats.coachFavor <= -20 && stats.peerFavor <= 5,
-    hardman: enteredTeam && stats.coachFavor <= -25 && stats.peerFavor <= 5,
+    "spider-thread": nationalAttempts.some(({ finalRank, atAward }) => (finalRank ?? 999) <= 50 &&
+      atAward && atAward.familySupport <= 5 && atAward.coachFavor <= -20 && atAward.peerFavor <= 5),
+    hardman: onTeam.some(a => a.atList!.coachFavor <= -25 && a.atList!.peerFavor <= 5),
     "guardian-angel": nationalAttempts.some((attempt) => attempt.theoryRank >= 230 && attempt.theoryRank <= 240 && attempt.qualifiedForExperiment),
     "gensokyo-beloved": tags.includes("幻想乡:加入") && nationalTeam,
-    "baka-nine": tags.includes("低掌握参加省赛") || (allModulesAtMost30 && provincialAttempts.length > 0),
+    "baka-nine": Boolean(lowMasteryEntry(provincialAttempts, tags)),
     "great-parent": stats.familySupport >= 100,
     "king-of-kings": tags.includes("王中王冲刺") && enteredTeam,
     "golden-mother": stats.familySupport <= 0,

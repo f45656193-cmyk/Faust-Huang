@@ -27,7 +27,7 @@ function souvenir(choices: string[], { later, ...item }: CampusItem): KeepsakeDe
   };
 }
 
-const ticket = "过期一天的就餐券";
+const ticket = "昨天的值周安排表";
 const coin = "悬赏金 · 五角";
 const novel = "《本楼没有四层》";
 const outline = "拼起来的采访提纲";
@@ -35,11 +35,11 @@ const outline = "拼起来的采访提纲";
 export const campusKeepsakes = [
   souvenir(["ink-eat"], {
     id: "campus-ticket", name: ticket, rarity: "white", atlasIndex: 64,
-    description: "阿姨把券也退回来了。那顿小炒吃到一半，他把两张叠在一块儿，沿桌沿一磕，发牌似的发给你一张。",
+    description: "那顿小炒吃到一半，他把表推给你。「归你了。明天你去试。」你照原样叠好，塞进校园卡套。隔着磨花的塑料，刚好看得清日期。",
     later: storyTags => chose(storyTags, "queue-space")
         ? "背面记着一行菜谱，字是他写的。「肉包一个，甜粥一碗。趁没人看见，按到底。」"
         : chose(storyTags, "queue-two")
-          ? "背面有半片姜的轮廓。你画了一半，他说哪有这么小，把剩下那条线一直拉到了券外，画在了你手上。"
+          ? "背面有半片姜的轮廓。你画了一半，他说哪有这么小，把剩下那条线一直拉出了纸边，画在了你手上。"
           : undefined,
   }),
   souvenir(["water-claim", "water-hide"], {
@@ -88,7 +88,7 @@ export const campusAchievementDefinitions = [
   {
     id: "campus-two-plates", title: "老样子，来两份",
     description: "高一他喊你叛徒，高二他站隔壁那队，踮着脚找你。",
-    unlockMethod: "跟被你登记过的同学用过期券吃小炒。高二再一起排队，碰上来用券的新生。",
+    unlockMethod: "跟被你登记过的同学拿昨天的值周安排表去打小炒。高二再一起排队，碰上要赶去查寝的新生，决定让不让他们先打。",
   },
   {
     id: "campus-parent-meeting", title: "原型来访",

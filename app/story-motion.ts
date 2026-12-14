@@ -1,6 +1,8 @@
 export type StoryMotion = "none" | "typewriter" | "fade";
 
 export function eventStoryMotion(id: string): StoryMotion {
+  if (id === "origin-why-biology") return "typewriter";
+  if (id.startsWith("why-again-") || id.startsWith("couple-answer-")) return "fade";
   if (id === "opening-selection-notice" ||
       /^(provincial-[12]-hotel|national-[12]-eve)$/.test(id) ||
       /^forced-breakup-farewell-.+-(meeting|exposed)$/.test(id) ||

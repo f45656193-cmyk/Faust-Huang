@@ -99,7 +99,7 @@ test("province achievements rely on official tags rather than draft estimates", 
   const page = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
   const achievementBlock = page.slice(
     page.indexOf("const enteredTeamWithLowAverage"),
-    page.indexOf("const unlocked = achievementDefinitions.find"),
+    page.indexOf("const unlocked = achievementDefinitions.filter"),
   );
   assert.match(achievementBlock, /storyTags\.includes\(`第\$\{attempt\}次省赛-进入省队`\)/);
   assert.doesNotMatch(achievementBlock, /draftRank/);
@@ -173,11 +173,12 @@ test("allowance requests and family trust have bounded, event-driven costs", asy
   assert.match(page, /amount: 30,[\s\S]*?baseSupportCost: 3/);
   assert.match(page, /amount: 80,[\s\S]*?baseSupportCost: 6/);
   assert.match(page, /amount: 150,[\s\S]*?baseSupportCost: 10/);
-  assert.match(page, /Math\.min\(1\.8, 1 \+ allowanceRequestCount \* 0\.1\)/);
+  assert.match(page, /Math\.min\(1\.8, 1 \+ recentRequests\.length \* 0\.1\)/);
   assert.match(page, /function makeFamilyCheckpointEvent/);
   assert.match(page, /key: "national-one"/);
   assert.match(page, /nextStats\.regularNeglectWeeks >= 4/);
-  assert.match(page, /pendingAssessment\.totalScore >= 650/);
+  assert.doesNotMatch(page, /pendingAssessment\.totalScore >= 650/);
+  assert.match(page, /confirmedSupport\(generated\.familyProfile\.key/);
   assert.match(page, /pendingAssessment\.nationalStage === "experiment"/);
 });
 

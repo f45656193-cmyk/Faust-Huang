@@ -1,0 +1,249 @@
+// Used only by load-game-engine.mjs in its temporary test module.
+
+import { allowanceReplyDeveloperEvents } from "./allowance-events";
+
+import { reviewStressDeveloperEvents } from "./assessment-review-events";
+
+import { regularSchoolDeveloperCatalog } from "./regular-school";
+
+import { campusActivityDeveloperCatalog } from "./campus-activities";
+
+import { externalFriendshipDeveloperEvents } from "./external-relationships";
+
+import { externalRejectionDeveloperEvents } from "./external-relationships";
+
+import { externalRelationshipDeveloperEvents } from "./external-relationships";
+
+import { afterConfessionCatalog } from "./after-confession";
+
+import { campusRelationshipDeveloperEvents } from "./campus-relationship-days";
+
+import { lowSanDeveloperCatalog } from "./low-san-text";
+
+import { linkedStoryDeveloperEvents } from "./event-library";
+
+import { causalLifeDeveloperCatalog } from "./causal-life-events";
+
+import { rivalCareerCatalog } from "./rival-career";
+
+import { examStoryCatalog } from "./exam-stories";
+
+import { habitCatalog } from "./habit-stories";
+
+import { traitStories } from "./trait-stories";
+
+import { campusStoryDeveloperCatalog } from "./campus-stories";
+
+import { countySceneCatalog } from "./county-scenes";
+
+import { returnStoryCatalog } from "./return-stories";
+
+import { classmateStoryCatalog } from "./classmate-stories";
+
+import { awayRotationCatalog } from "./away-rotation";
+
+import { originSerialCatalog } from "./origin-serials";
+
+import { accessCatalog } from "./school-access";
+
+import { earlyPlanCatalog } from "./home-scenes";
+
+import { homeCatalog } from "./home-scenes";
+
+import { portraitCatalog } from "./home-scenes";
+
+import { schoolReactionCatalog } from "./home-scenes";
+
+import { partnerCatalog } from "./partner-life";
+
+import { communicationCatalog } from "./communication-events";
+
+import { faustNoteCatalog } from "./treasure-stories";
+
+import { treasurePageCatalog } from "./treasure-stories";
+
+import { whyCatalog } from "./why-biology";
+
+import { schoolSerialCatalog } from "./school-serials";
+
+import { inkCatalog } from "./ink-stories";
+
+import { shortSchoolCatalog } from "./short-school";
+
+import { classroomRotationCatalog } from "./classroom-rotation";
+
+import { confidantSerialCatalog } from "./confidant-serials";
+
+import { relationshipStoryDeveloperCatalog } from "./relationship-content";
+
+import { relationshipDailyDeveloperCatalog } from "./relationship-dailies";
+
+import { relationshipPersonalityDeveloperCatalog } from "./relationship-personality-dailies";
+
+import { fantasyStoryDeveloperCatalog } from "./fantasy-content";
+
+import { achievementStoryDeveloperCatalog } from "./achievement-events";
+
+import { postCareerDeveloperCatalog } from "./post-career";
+
+function supplementaryUnlockDeveloperCatalog() {
+  return supplementaryBooks.map((book, index) =>
+    supplementaryUnlockEventForBook(book, 8 + index),
+  );
+}
+
+function retirementDeveloperCatalog(): GameEvent[] {
+  const entries: GameEvent[] = [];
+  const base = { familySupport: 34, coachFavor: 3, peerFavor: 9 };
+  for (const stage of Object.keys(retirementStageCopy) as RetirementStage[]) {
+    entries.push(retirementEvent({ stage, step: 0 }, base));
+    if (stage === "second-failure") {
+      entries.push(retirementEvent({ stage, step: 1 }, base));
+    } else {
+      for (const familySupport of [72, 34]) {
+        for (const coachFavor of [18, 10, 3]) {
+          for (const peerFavor of [34, 9]) {
+            entries.push(retirementEvent({ stage, step: 1 }, { familySupport, coachFavor, peerFavor }));
+          }
+        }
+      }
+    }
+    entries.push(retirementEvent({ stage, step: 2 }, base));
+  }
+  for (const { key } of familyProfiles) {
+    entries.push(retirementEvent({ stage: "mid-course", step: 0, initiatedBy: "family", familyKey: key }, base), returnVisit(key, 1));
+  }
+  entries.push(retirementEvent({ stage: "mid-course", step: 0, initiatedBy: "coach" }, base), returnVisit("coach", 1));
+  return entries;
+}
+
+function pageFlowDeveloperCatalog(seed: string): GameEvent[] {
+  const events = new Map<string, GameEvent>();
+  const add = (event: GameEvent | null | undefined) => {
+    if (event) events.set(event.archive?.variantKey ? `${event.id}::${event.archive.variantKey}` : event.id, event);
+  };
+
+  for (let variant = 0; variant < 60 && events.size < 3; variant += 1) {
+    add(makeRoutineEvent(1, `${seed}-developer-routine-${variant}`));
+  }
+  for (let variant = 0; variant < 60; variant += 1) {
+    add(makeTrainingRoutineEvent(1, `${seed}-developer-training-routine-${variant}`));
+  }
+
+  const provincial = (attemptNumber: 1 | 2, enteredTeam: boolean): ProvincialAttempt => ({
+    attemptNumber,
+    examWeek: attemptNumber === 1 ? 45 : 97,
+    maxScore: PROVINCIAL_MAX_SCORE,
+    rawScore: enteredTeam ? 138 : 104,
+    estimateLow: enteredTeam ? 132 : 98,
+    estimateHigh: enteredTeam ? 144 : 110,
+    estimateRankLow: enteredTeam ? 3 : 150,
+    estimateRankHigh: enteredTeam ? 12 : 260,
+    draftScore: enteredTeam ? 138 : 104,
+    draftRank: enteredTeam ? 6 : 198,
+    appealDelta: enteredTeam ? 2 : 0,
+    participants: 1200,
+    firstPrizeEnd: 90,
+    secondPrizeEnd: 260,
+    thirdPrizeEnd: 520,
+    teamPlaces: 12,
+    competitionStrength: 1,
+    competitorScores: enteredTeam ? [150, 146, 144, 142, 140] : [150, 146, 142, 138, 134, 130, 126, 122, 118, 114, 110, 108, 106, 105],
+    namedResults: [],
+    breakdown: [
+      { name: "第一模块", score: 36, maxScore: 40, rate: 90, correct: 18, total: 20 },
+      { name: "第二模块", score: 34, maxScore: 40, rate: 85, correct: 17, total: 20 },
+      { name: "第三模块", score: 32, maxScore: 40, rate: 80, correct: 16, total: 20 },
+      { name: "第四模块", score: 30, maxScore: 40, rate: 75, correct: 15, total: 20 },
+    ],
+    finalScore: enteredTeam ? 140 : 104,
+    finalRank: enteredTeam ? 6 : 198,
+    enteredTeam,
+    finalAward: enteredTeam ? "省一等奖" : "省二等奖",
+  });
+  const provincialOne = provincial(1, true);
+  const provincialTwo = provincial(2, false);
+  for (const attempt of [provincialOne, provincialTwo]) {
+    add(makeHotelEvent(attempt.attemptNumber));
+    add(makePostExamRouteEvent(attempt.attemptNumber));
+    add(makeEvaluationDraftEvent(attempt));
+    add(makeOfficialResultEvent(attempt, []));
+    add(makeNationalCampChoiceEvent(attempt.attemptNumber));
+    add(makeNationalOpeningEvent(attempt.attemptNumber, seed));
+  }
+
+  const national = (attemptNumber: 1 | 2, qualified: boolean): NationalAttempt => ({
+    attemptNumber,
+    theoryWeek: attemptNumber === 1 ? 58 : 110,
+    participants: 600,
+    theoryRaw: qualified ? 82 : 58,
+    theoryT: qualified ? 61 : 45,
+    theoryRank: qualified ? 118 : 310,
+    qualifiedForExperiment: qualified,
+    experimentScores: qualified
+      ? ["细胞生物学", "植物学", "动物学", "生态学"].map((name, index) => ({ name, score: 72 - index * 3 }))
+      : [],
+    experimentT: qualified ? 58 : 0,
+    finalScore: qualified ? 58.9 : 45,
+    finalRank: qualified ? 132 : null,
+    medal: qualified ? "金牌" : "银牌",
+    namedResults: [],
+  });
+  for (const number of [1, 2] as const) {
+    add(makeHotelEvent(number));
+    add(makeNationalEveEvent(number, national(number, true).theoryWeek));
+    add(makeNationalOpeningEvent(number, seed));
+    for (const qualified of [true, false]) {
+      const attempt = national(number, qualified);
+      add(makeTheoryNightEvent(attempt, true));
+      add(makeNationalRestEvent(attempt, true));
+      add(makeNationalAwardEvent(attempt, true));
+      if (qualified) {
+        add(makeNationalListRevisionEvent(attempt));
+        add(makeNationalExperimentEvent(attempt, true));
+      }
+    }
+  }
+  for (const rival of allPossibleRivals.filter(({ scope }) => scope === "school-peer")) {
+    const identity = { id: rival.id, name: "{NPC}" };
+    add(makeForcedBreakupFarewell(identity, "meeting", 1));
+    add(makeForcedBreakupFarewell(identity, "exposed", 1));
+  }
+
+  const sampleStats = {
+    familySupport: 55,
+    coachFavor: 12,
+    peerFavor: 25,
+    san: 58,
+  } as PlayerStats;
+  const calendar = calendarFor(2026, 1);
+  for (const boundary of ["civil", "closed"] as const) {
+    add(observedDeparture("school", boundary, "template", 1, "{NPC}"));
+    add(observedDeparture("province", boundary, "template", 1, "{NPC}"));
+  }
+  // 编辑器目录不依赖某一个种子碰巧抽到哪些家庭场景：每个独立场景 × 4 种家长
+  // 都显式生成，运行中的随机节奏仍由 makeFamilyWeeklyEvent 自己控制。
+  for (let sceneIndex = 0; sceneIndex < familyWeeklySceneCatalog.length; sceneIndex += 1) {
+    for (const profile of familyProfiles) {
+      add(
+        makeFamilyWeeklyEvent(
+          8 + sceneIndex,
+          seed,
+          profile,
+          sampleStats,
+          ["第1次省赛-进入省队"],
+          [],
+          sceneIndex,
+        ),
+      );
+    }
+  }
+  for (let week = 1; week <= 120; week += 1) {
+    for (const profile of familyProfiles) {
+      add(makeFamilyCheckpointEvent(week, seed, profile, sampleStats, ["第1次省赛-进入省队", "第2次省赛-进入省队", "关系:示例:正式恋爱"], [], calendar));
+    }
+    add(makeExternalDepartureEvent(week, seed, [], []));
+    add(makeTeammateDepartureEvent(week, seed, 12, 12, [], calendar, {}, [],));
+  }
+  return [...events.values()];
+}

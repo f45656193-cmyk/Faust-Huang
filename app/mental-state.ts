@@ -66,17 +66,34 @@ export function settleMentalWeek(input: {
   assessment: boolean;
   onLeave?: boolean;
   ordinarySchool?: boolean;
+  regularPlan?: { studyPoints: number; freePoints: number; restPoints: number; heavy: boolean; senior: boolean };
 }) {
   const old = normalizeMentalDevelopment(input.mental, input.mindset);
-  const overloaded = input.netSanChange < (input.rested ? -11 : -7);
+  // A student can handle stress well and still have no time left to unwind.
+  // Count actual half-days, not clicks or the SAN bill after discounts.
+  const plan = input.regularPlan;
+  const share = plan && plan.freePoints > 0 ? clamp(plan.studyPoints / plan.freePoints, 0, 1) : 0;
+  // Half a day off covers three study slots, not an entire ten-slot holiday.
+  const coverage = plan ? clamp(3 * plan.restPoints / Math.max(1, plan.studyPoints), 0, 1) : 0;
+  const packed = !!plan?.heavy && coverage < 1;
+  const acute = input.netSanChange < (input.rested ? -11 : -7);
+  const overloaded = acute || packed;
   const overloadWeeks = overloaded ? old.overloadWeeks + 1 : Math.max(0, old.overloadWeeks - 1);
-  const strain = clamp(old.strain + (overloaded ? 1.8 + Math.min(2, overloadWeeks * 0.12) : input.rested ? -5.2 : -1.6));
+  const strain = clamp(old.strain + (acute ? 1.8 + Math.min(2, overloadWeeks * 0.12)
+    : packed ? (0.6 + Math.min(0.8, overloadWeeks * 0.1)) * share * (1 - coverage)
+      : input.rested ? -5.2 : -1.6));
   const recoveryTarget = input.ordinarySchool
     ? clamp(66 + old.resilience * 0.12 - strain * 0.18, 50, 80)
     : clamp(73 + old.resilience * 0.12 - strain * 0.18, 58, 85);
   const passiveBudget = input.onLeave ? 6.2 : input.ordinarySchool ? (input.rested ? 4.9 : 4.0) : 5.4;
+  // Short catch-up stretches are manageable in grades 10–11. In senior
+  // year the revision timetable already takes up the slack from day one.
+  const pressure = plan?.senior ? 0.16 : 0.06 + Math.min(0.10, old.strain * 0.02);
+  const recoveryRoom = 1 - pressure * share ** 3 * (1 - coverage);
+  // Beyond a normal four-slot week, extra study replaces idle time.
+  const displacedRest = plan ? Math.max(0, plan.studyPoints - 4) * 1.1 : 0;
   const passiveRecovery = round(Math.max(0, Math.min(
-    passiveBudget + old.resilience * 0.016 - strain * 0.018,
+    (passiveBudget + old.resilience * 0.016) * recoveryRoom - strain * 0.018 - displacedRest,
     recoveryTarget - input.san,
   )));
   const san = round(clamp(input.san + passiveRecovery));
@@ -88,6 +105,7 @@ export function settleMentalWeek(input: {
   return {
     san,
     passiveRecovery,
+    overloaded,
     mental: {
       resilience,
       strain: round(strain),

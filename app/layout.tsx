@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./treasure-room.css";
 
 export const metadata: Metadata = {
   title: "生竞人生｜生物竞赛生模拟器",

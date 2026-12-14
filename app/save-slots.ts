@@ -61,6 +61,7 @@ export function playableCareerSave(raw: string | null) {
   const data = parseCareerSave(raw);
   if (!data || !text(data.seed) || !text(data.name) || !text(data.selectedId)) return null;
   if (data.screen && !["week", "retired", "complete", "postcareer"].includes(data.screen)) return null;
+  if (data.playerStats.familyBond !== undefined && !Number.isFinite(data.playerStats.familyBond)) return null;
   for (const key of ["mindset", "social", "academics", "pocketMoney", "coachFavor", "peerFavor", "familySupport", "reasoning"]) {
     if (!Number.isFinite(data.playerStats[key])) return null;
   }

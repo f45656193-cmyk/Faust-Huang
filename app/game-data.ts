@@ -2,6 +2,7 @@ export type GameEffect = {
   san?: number;
   academics?: number;
   familySupport?: number;
+  familyBond?: number;
   coachFavor?: number;
   peerFavor?: number;
   social?: number;
@@ -83,6 +84,7 @@ import type { CausalEventRule } from "./narrative-causality";
 
 export type GameEvent = {
   id: string;
+  hunt?: import("./treasure").Hunt;
   choicePresentation?: "triple-confirmation";
   /** A random weekly scene that should yield if condition drops before it opens. */
   lowSanOptional?: true;
@@ -552,6 +554,14 @@ export const weeklyActions: WeeklyAction[] = [
     description: "交换资料与消息。零花钱减少，但你不再独自消化压力。",
     cost: 1,
     effects: { peerFavor: 3, social: 1, san: 2, mindset: 0.5, pocketMoney: -18 },
+  },
+  {
+    id: "family-time",
+    category: "recovery",
+    title: "跟家里聊一会儿",
+    description: "在家就坐下来聊，住校时去门房打个电话。每周一次。",
+    cost: 1,
+    effects: { familyBond: 2.5, san: 1 },
   },
   {
     id: "recovery",
@@ -2054,23 +2064,23 @@ export const weeklySocialEvents: GameEvent[] = [
     id: "item-lucky-pen-test",
     phase: "weekly",
     label: "道具链 · 幸运笔 1/2",
-    title: "你第一次带着那支“玄学签字笔”参加模考。",
-    body: ["开考前它只是队友塞进你手里的玩笑，笔杆颜色甚至和整套文具不搭；分数出来后，你却恰好比上周高了一截。有人立刻把进步归功于这支笔，开始认真讨论是否应当封存到联赛再用。你明知训练、题型和状态才是更合理的解释，也不能否认握住熟悉物件时确实少了一点紧张。接下来要决定的，是把它保留为轻松的仪式，还是让一次巧合逐渐承担成绩的因果。"],
+    title: "这笔哪儿买的？",
+    body: ["晚自习做往年卷，你从小卖部买的那支笔不太出水。做到拿不准的地方，你就在题号旁边画个圈，顺便把笔尖划开。", "对答案的时候，同桌把卷子拽了过去。「你自己看，画圈的六道题，一道没错。倒是这儿，」他拿手指点了点第一题，「你连个圈都舍不得画。」", "第一题果然错了。你俩盯着那支笔看了一会儿。他问，店里还有没有。"],
     inspiration: "原创",
     trigger: { earliestWeek: 10, latestWeek: 85, requiredTags: ["shop:lucky-pen"], blockedTags: ["lucky:tested"], probability: 0.5 },
     choices: [
       {
         id: "lucky-enjoy",
-        title: "享受仪式感，但照常复盘",
+        title: "「有。第一题借我看看。」",
         preview: "心态 +2 · 思辨 +0.5",
-        result: "你仍把那支所谓幸运笔放进考试笔袋，入场前看到它会想起队友的玩笑，紧张也确实松开一点；但成绩出来后，你没有把发挥归功于笔，也没有在失误时急着寻找新的吉祥物。你照常按题型和原因复盘，让错题本解释分数，让仪式感只负责提醒自己曾被陪伴。相信一个小物件可以带来安定，不必等于把判断和责任一起交给它。",
+        result: "同桌把题干读到一半，你就知道自己错在哪儿了。你把漏看的那个字圈起来，抄到错题本上。晚自习下课，他从小卖部回来，把两支一模一样的笔并排搁在你桌上。「挑吧。」你试了试，领走了那支不太出水的。",
         effects: { mindset: 2, reasoning: 0.5, tags: ["lucky:tested"] },
       },
       {
         id: "lucky-believe",
-        title: "宣布联赛必须用它",
+        title: "「这支我得留着考联赛。」",
         preview: "SAN +2 · 埋下遗失事件",
-        result: "你宣布联赛必须使用这支幸运笔，队友顺势为它配了专用笔袋，还约好考前轮流检查是否带上。仪式最初让所有人觉得好笑，也确实缓解了紧张；可当笔尖一次短暂断墨时，你立刻把状态波动归咎于预兆。一个普通物件开始承担本不属于它的成绩责任。你仍能带它入场，却需要准备好即使换笔，自己的判断和训练也不会随之消失。",
+        result: "你把笔帽扣好，正要收起来，同桌按住了你的手。「等一下，给我也圈两道。」后排听见了，卷子一张接一张地递上来。你给最后一个人圈完，把笔放进笔袋最里面的夹层。第二天早上想拿出来写作业，想了想，又把拉链拉上了。",
         effects: { san: 2, tags: ["lucky:tested", "lucky:believed"] },
       },
     ],

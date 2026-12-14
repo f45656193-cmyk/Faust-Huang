@@ -147,3 +147,34 @@ test("32条带未读信的人生路线走完高三，考前不拆、考后只拆
     assert(state.ending.epilogueParagraphs.some((paragraph) => paragraph.includes("信封") || paragraph.includes("回信")));
   }
 });
+
+import { defaultRelationship } from "../app/relationship-content.ts";
+import { nextRelationshipDailyEvent, relationshipDailyDeveloperCatalog } from "../app/relationship-dailies.ts";
+
+test("通用日常的编辑器剧情和选项覆盖跟随实际对象，保留原来的运行时编号和数值", () => {
+  const seed = "EDITOR-DAILY";
+  for (const id of ["rival-shen", "rival-team-reserve-a"]) {
+    const candidate = { rival: { id, name: "当事同学", scope: "school-peer" },
+      gender: "male", personalityKey: "warm", innerConflictKey: "family" };
+    const live = Array.from({ length: 10 }, (_, i) => nextRelationshipDailyEvent({ seed, week: 30 + i, isTraining: false,
+      candidates: [candidate], retiredRivalIds: [],
+      relationships: { [id]: { ...defaultRelationship(seed, id), route: "dating", bond: 68, lastInteractionWeek: 30 } },
+      san: 75, storyTags: [], resolvedEvents: [] })).find(Boolean);
+    assert.ok(live);
+    const source = relationshipDailyDeveloperCatalog(candidate, seed).find(item =>
+      item.id === live.id.replace(id, "common"));
+    const edited = applyStoryTextOverride(live, { [source.id + "::common"]: { title: "和{NPC}说话",
+      choices: { [source.choices[0].id]: { result: "我写的{npc}。" } } } }, { [id]: "当事同学" });
+    assert.equal(edited.title, "和当事同学说话");
+    assert.equal(edited.choices[0].result, "我写的当事同学。");
+    assert.equal(edited.id, live.id);
+    assert.equal(edited.choices[0].id, live.choices[0].id);
+    assert.deepEqual(edited.choices[0].effects, live.choices[0].effects);
+    const previous = applyStoryTextOverride(live, {
+      [source.id + "::common"]: { title: "和{NPC}说话", choices: { [source.choices[0].id]: { result: "通用结果" } } },
+      [live.id]: { choices: { [live.choices[0].id]: { result: "{NPC}的专属结果" } } },
+    }, { [id]: "当事同学" });
+    assert.equal(previous.title, "和当事同学说话");
+    assert.equal(previous.choices[0].result, "当事同学的专属结果");
+  }
+});

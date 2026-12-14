@@ -384,8 +384,8 @@ function competitionMock(seed, player) {
 
 function rationalShopRoute(player) {
   const purchases = [
-    { id: "coffee", name: "冰美式", price: 12, count: 8 },
-    { id: "chocolate", name: "抽屉里的巧克力", price: 10, count: 9 },
+    { id: "coffee", name: "冰美式", price: 8, count: 8 },
+    { id: "chocolate", name: "抽屉里的巧克力", price: 14, count: 9 },
     { id: "mint", name: "薄荷糖与荧光笔套装", price: 24, count: 6 },
     { id: "earplugs", name: "隔音耳塞", price: 22, count: 4 },
     { id: "hardback-notebook", name: "深绿色硬壳笔记本", price: 30, count: 1 },
@@ -406,8 +406,9 @@ function rationalShopRoute(player) {
       modules: player.modules.map((value) => clamp(value + 0.8)),
       reasoning: clamp(player.reasoning + 0.4),
       speed: clamp(player.speed + 1.1),
-      san: clamp(player.san + 4.5),
-      mindset: clamp(player.mindset + 1.6),
+      // Nine spaced-out bars and six mints offset eight coffees. Earplugs give no instant recovery.
+      san: clamp(player.san + (9 * 2 + 6 * .5 - 8 * 1.5) / 5),
+      mindset: player.mindset,
       experimentModules: player.experimentModules.map((value) =>
         clamp(value + 0.5),
       ),

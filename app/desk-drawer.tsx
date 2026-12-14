@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import type { GameEffect } from "./game-data";
 import { allKeepsakes, displayKeepsake, type KeepsakeContext, type KeepsakeRarity, type KeepsakeRecord } from "./keepsakes";
 import { shopItemSpriteStyle } from "./item-sprites";
+import { drawerText, supplies, treasureTag } from "./treasure";
+import { TreasureIcon } from "./TreasureIcon";
 
 export type ShopItem = {
   id: string;
@@ -23,6 +25,7 @@ export type ShopItem = {
 
 type Entry = {
   id: string;
+  treasure?: string;
   name: string;
   rarity: KeepsakeRarity;
   atlasIndex: number;
@@ -62,6 +65,13 @@ export function deskContents(items: ShopItem[], context: KeepsakeContext, record
       description: item.flavor, effect: item.effectVisible ? item.description : undefined,
       week: record?.acquiredWeek ?? (purchased ? Number(purchased.slice(prefix.length)) || undefined : undefined),
     });
+  }
+  for (const [key, found] of Object.entries(supplies)) {
+    if (!context.storyTags.includes(treasureTag + key) || context.storyTags.includes("treasure:gone:" + key)) continue;
+    entries.push({ id: treasureTag + key, name: found.name, treasure: key,
+      rarity: ["dictionary", "faust", "butterfly", "essays", "racket"].includes(key) ? "purple" : "green",
+      atlasIndex: 0, description: drawerText(key, context.storyTags),
+      week: Number(context.storyTags.find(t => t.startsWith("tag-week:" + treasureTag + key + ":"))?.split(":").at(-1)) || undefined });
   }
   return purchases.concat(entries);
 }
@@ -112,7 +122,8 @@ export function DeskDrawer({ entries, initialId, onClose, onUse, itemUseBlockRea
             <button key={row.id} className={`keepsake-slot rarity-${row.rarity} ${entry === row ? "selected" : ""}`}
               aria-pressed={entry === row} aria-label={row.name} data-product={row.item?.id}
               title={row.name} onClick={() => { setChosen(row.id); setNotice(""); }}>
-              <span className="item-sprite" style={icon(row)} aria-hidden="true" />
+              {row.treasure ? <TreasureIcon item={row.treasure} size={44} /> :
+                <span className="item-sprite" style={icon(row)} aria-hidden="true" />}
               {row.item?.consumable && <small>{row.count ? "×" + row.count : "已用完"}</small>}
             </button>
           ))}
@@ -120,7 +131,8 @@ export function DeskDrawer({ entries, initialId, onClose, onUse, itemUseBlockRea
         <aside className="keepsake-detail">
           {entry ? (
             <>
-              <span key={entry.id} className={`item-sprite large rarity-${entry.rarity}`} style={icon(entry)} aria-hidden="true" />
+              {entry.treasure ? <TreasureIcon item={entry.treasure} size={96} /> :
+                <span key={entry.id} className={`item-sprite large rarity-${entry.rarity}`} style={icon(entry)} aria-hidden="true" />}
               <h3>{entry.name}</h3>
               {entry.week && <em>第 {entry.week} 周{item ? "购入" : "获得"}</em>}
               <p>{entry.description}</p>

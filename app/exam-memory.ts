@@ -1,3 +1,5 @@
+import type { SchoolStanding } from "./school-history";
+
 type ExamForm = {
   trust: number;
   burden: number;
@@ -84,15 +86,28 @@ export function rememberExam(value: ExamMemory | undefined, input: {
   outcome: number;
   choice?: "review" | "rank" | "rest";
   narrow?: boolean;
+  topStanding?: SchoolStanding;
 }) {
   const { assessment, choice, narrow } = input;
   const week = weekOf(input.week);
   const m = settleExamWeek(value, false, false, week);
   const form = assessment === "school" ? m.school : m;
   const weight = assessment === "school" ? 0.52 : assessment === "mock" ? 0.8 : 1;
-  const outcome = bound(input.outcome, -1);
+  let outcome = bound(input.outcome, -1);
+  let improved = true;
+  const standing = assessment === "school" ? input.topStanding : undefined;
+  if (standing?.previousRank && standing.previousWeek && week - standing.previousWeek <= streakWeeks) {
+    // A former front-runner notices a slide even while still high in the class.
+    // Ignore ordinary reshuffling; a wider mid-field is less sensitive to the same loss.
+    const { rank, previousRank, participants } = standing;
+    const noise = participants * 0.012;
+    const loss = Math.max(0, rank - previousRank - noise);
+    const scale = participants * 0.035 + (previousRank - 1) * 0.65;
+    outcome -= (1 + outcome) * Math.tanh(loss / scale);
+    improved = previousRank - rank > noise;
+  }
   const drop = outcome < -0.28;
-  const recovery = form.streak > 0 && outcome > 0.27;
+  const recovery = form.streak > 0 && outcome > 0.27 && improved;
   if (assessment === "mock") {
     // After a long gap today's test is a fresh baseline, not 38% of one.
     const retained = m.mocks ? 0.62 * mockRetention ** Math.max(0, week - m.lastMockWeek) : 0;

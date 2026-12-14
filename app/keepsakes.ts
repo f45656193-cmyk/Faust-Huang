@@ -591,7 +591,7 @@ export const keepsakeDefinitions: KeepsakeDefinition[] = [
     category: "future",
     atlasIndex: 61,
     description: "里面装着申请表、证明与一条仍需走完的招生路线。",
-    unlock: (context) => Boolean(context.postCareer?.admissionRoute && context.postCareer.admissionRoute !== "普通高考"),
+    unlock: (context) => ["普通强基计划", "竞赛破格强基", "国家集训队保送"].includes(context.postCareer?.admissionRoute ?? ""),
     variant: (context) => {
       const route = context.postCareer?.admissionRoute ?? "普通强基";
       const exceptional = route.includes("破格") || route.includes("保送");

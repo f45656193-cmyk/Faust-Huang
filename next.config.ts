@@ -12,6 +12,7 @@ const nextConfig: NextConfig = {
     process.env.GITHUB_PAGES === "1"
       ? `/${githubRepositoryName}`
       : undefined,
+  ...(process.env.LOCAL_STATIC_QA === "1" ? { cleanDistDir: false, experimental: { workerThreads: true, cpus: 1 } } : {}),
   typescript: {
     // Cloudflare 专用 db/worker 类型不参与纯前端导出。
     ignoreBuildErrors: process.env.DOMESTIC_STATIC_EXPORT === "1",

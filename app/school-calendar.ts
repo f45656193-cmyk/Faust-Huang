@@ -21,8 +21,10 @@ export function schoolExamForWeek(startYear: number, weekStart: Date) {
   const year = weekStart.getFullYear();
   const month = weekStart.getMonth() + 1;
   const exam = schoolExams[month as keyof typeof schoolExams];
-  if (!exam || (year === startYear && month < 9) || year < startYear || year > startYear + 2 ||
-      (year === startYear + 2 && month > 7)) return undefined;
+  // The last weekly exam is the January final. Senior spring starts with
+  // the first mock in the accelerated route, not a second baseline exam.
+  if (!exam || year < startYear || (year === startYear && month < 9) ||
+      year > startYear + 3 || (year === startYear + 3 && month > 1)) return undefined;
   return weekStart.getDate() === monthMonday(year, month, month === 2 ? 2 : 1).getDate()
     ? exam : undefined;
 }

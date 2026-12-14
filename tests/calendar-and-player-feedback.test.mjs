@@ -19,7 +19,7 @@ import { monthMonday } from "../app/school-calendar.ts";
 
 const engine = loadGameEngine();
 
-test("退赛后沿当前年级过周，保留校考但不再排竞赛，完成校历后直接接高三开学", () => {
+test("退赛后沿当前年级过周，保留校考但不再排竞赛，完成校历后不重复补课", () => {
   const year = 2027;
   const fallOfSecondYear = engine.calendarFor(year, 1).secondSchoolWeek;
   const phase = (week, retiredWeek) => engine.getWeekPhase(week, 60, engine.calendarFor(year, week),
@@ -40,10 +40,10 @@ test("退赛后沿当前年级过周，保留校考但不再排竞赛，完成�
   assert.equal(post.bridgeRemaining, 0);
 });
 
-test("高一和高二回班后保留两年校历，只在高三开学结束周计划", () => {
+test("高一和高二回班后保留两年校历，高三上继续按周上课和考试", () => {
   for (const year of [2022, 2027, 2033]) {
     const initial = engine.calendarFor(year, 1);
-    const calendar = Array.from({ length: 130 }, (_, i) => {
+    const calendar = Array.from({ length: 150 }, (_, i) => {
       const { weekStart } = engine.calendarFor(year, i + 1);
       return [weekStart, regularSchoolWeek(initial.start, weekStart)];
     });
@@ -51,9 +51,28 @@ test("高一和高二回班后保留两年校历，只在高三开学结束周�
     assert(opening > initial.secondNationalWeek);
     assert.equal(calendar[opening][0].getMonth(), 8);
     assert.match(calendar[opening - 1][1].label, /高二结束后的暑假/);
-    assert.deepEqual(calendar.filter(([, phase]) => phase.label.includes("寒假")).map(([, phase]) => phase.label),
+    const previous = calendar.slice(0, opening);
+    assert.deepEqual(previous.filter(([, phase]) => phase.label.includes("寒假")).map(([, phase]) => phase.label),
       [...Array(4).fill("高一寒假"), ...Array(4).fill("高二寒假")]);
-    assert.equal(calendar.filter(([, phase]) => phase.exam?.key === "final").length, 4);
+    assert.equal(previous.filter(([, phase]) => phase.exam?.key === "final").length, 4);
+    const spring = calendar.findIndex(([, phase]) => phase.fastTrack);
+    assert(spring > opening);
+    const exams = [];
+    for (let i = opening; i <= spring; i++) {
+      const entry = engine.calendarFor(year, i + 1);
+      const phase = tags => engine.getWeekPhase(i + 1, 60, entry, tags);
+      const returned = phase(["已退赛", "正式停课", "regular-return-week:65"]);
+      assert(!returned.isLeave && !returned.isTraining);
+      assert.equal(returned.fixed.some(item => item.title === "五天常规课程"), calendar[i][1].inClass);
+      for (const { assessment } of returned.fixed) if (assessment) {
+        assert.equal(assessment.type, "school");
+        exams.push(assessment.title);
+      }
+      for (const leave of ["正式停课", "统一停课"]) {
+        assert(!phase([leave]).fixed.some(item => item.assessment?.type === "school"));
+      }
+    }
+    assert.deepEqual(exams, ["开学摸底考", "学校月考", "学校期中考试", "学校月考", "学校期末考试"]);
   }
   assert.equal(regularReturnWeek(["已退赛", "regular-return-week:65"]), 65);
   assert.equal(regularReturnWeek(["已退赛"]), undefined);
@@ -143,6 +162,83 @@ test("校园活动跟随在队状态、训练压力和学校许可，三种版�
   assert.equal(customized.title, "测试覆盖");
   assert.equal(customized.choices[0].title, "测试选项");
   assert.deepEqual(customized.choices[0].effects, live.choices[0].effects);
+});
+
+const activityDates = [
+  { kind: "sports", term: 1, first: monthMonday(2026, 10, 3), second: monthMonday(2027, 10, 3), mode: "open", key: "cross" },
+  { kind: "newyear", term: 1, first: new Date(2026, 11, 28, 12), second: new Date(2027, 11, 27, 12), mode: "blocked", key: "sound" },
+  { kind: "studytrip", term: 2, first: monthMonday(2027, 3, 3), second: monthMonday(2028, 3, 3), mode: "split", key: "photos" },
+  { kind: "hike", term: 2, first: monthMonday(2027, 4, 3), second: monthMonday(2028, 4, 3), mode: "open", key: "window" },
+];
+
+function annualActivity(date, second, mode, overrides = {}) {
+  return campusActivityForWeek({
+    weekStart: second ? date.second : date.first, term: date.term + (second ? 2 : 0),
+    week: second ? 68 : 16, inSchoolTerm: true, offCampus: false, retired: false,
+    competitionLeave: false, competitionExamWeek: false, schoolSupport: 46, coachFavor: 15,
+    resolved: [], roll: key => key.endsWith("-permission") ? { open: 0.99, split: 0.34, blocked: 0 }[mode] : 0,
+    ...overrides,
+  });
+}
+
+test("高二四项活动的三种出席方式全部换故事，编辑器能独立修改两年文案", () => {
+  const catalog = campusActivityDeveloperCatalog({ includeSecondYear: true });
+  const editorKey = event => event.textAlias + "::" + event.archive.variantKey;
+  const entries = new Map(catalog.map(event => [editorKey(event), event]));
+  assert.equal(entries.size, 28);
+  assert.equal(new Set(catalog.map(event => event.title)).size, 28);
+  assert.equal(new Set(catalog.map(event => event.body.join(""))).size, 28);
+  const results = catalog.flatMap(event => event.choices.map(choice => choice.result));
+  assert.equal(new Set(results).size, results.length);
+  for (const date of activityDates) {
+    for (const mode of ["open", "split", "blocked"]) {
+      const first = annualActivity(date, false, mode);
+      const second = annualActivity(date, true, mode, { resolved: [first.id] });
+      assert.equal(first.archive.variantKey, mode);
+      assert.equal(second.archive.variantKey, mode);
+      assert.notEqual(first.textAlias, second.textAlias);
+      assert.equal(entries.get(editorKey(first)).title, first.title);
+      assert.equal(entries.get(editorKey(second)).title, second.title);
+      assert.equal(annualActivity(date, true, mode, { resolved: [second.id] }), null);
+      assert.equal(annualActivity(date, true, mode, { term: 5 }), null);
+      assert.equal(annualActivity(date, true, mode, { offCampus: true }), null);
+      const copy = {
+        [editorKey(first)]: { title: "高一旧稿" },
+        [editorKey(second)]: { title: "高二定稿", choices: { [second.choices[0].textAlias]: { result: "新结果" } } },
+      };
+      assert.equal(engine.applyStoryTextOverride(first, copy).title, "高一旧稿");
+      const edited = engine.applyStoryTextOverride(second, copy);
+      assert.equal(edited.title, "高二定稿");
+      assert.equal(edited.choices[0].result, "新结果");
+      assert.deepEqual(edited.choices[0].effects, second.choices[0].effects);
+    }
+  }
+});
+
+test("高二活动仅在高一确实做过对应选择且本年允许时回响，旧档不补造记忆", () => {
+  const catalog = campusActivityDeveloperCatalog({ includeSecondYear: true });
+  for (const date of activityDates) {
+    const early = annualActivity(date, false, date.kind === "newyear" ? "open" : "blocked");
+    const pick = early.choices.find(choice => choice.id.endsWith("-" + date.key));
+    const other = early.choices.find(choice => choice.id !== pick.id);
+    const tags = pick.effects.tags;
+    assert.equal(tags.length, 1);
+    const resolved = [early.id];
+    const later = extra => annualActivity(date, true, date.mode, extra);
+    const normal = later({});
+    assert.equal(later({ resolved }).title, normal.title);
+    assert.equal(later({ tags }).title, normal.title);
+    assert.equal(later({ tags: other.effects.tags, resolved }).title, normal.title);
+    const recall = later({ tags, resolved });
+    assert.notEqual(recall.title, normal.title);
+    assert.equal(recall.id, normal.id);
+    assert.deepEqual(recall.trigger.requiredTags, tags);
+    assert.equal(recall.archive.variantKey, date.mode + "-recall");
+    assert.ok(catalog.some(event => event.textAlias === recall.textAlias && event.archive.variantKey === recall.archive.variantKey));
+    const different = annualActivity(date, true, date.mode === "open" ? "blocked" : "open", { tags, resolved });
+    assert.notEqual(different.title, recall.title);
+    assert.equal(later({ tags, resolved: [...resolved, recall.id] }), null);
+  }
 });
 
 test("四项活动的开场周均可随种子浮动，错过首周可在窗口内补触发", () => {

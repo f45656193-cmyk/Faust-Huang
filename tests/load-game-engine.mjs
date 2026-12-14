@@ -24,6 +24,8 @@ export function loadGameEngine(legacy = false, configurePage = (source) => sourc
       continue;
     }
     let source = input.replace(/(from\s+["'][^"']+)\.tsx?(["'])/g, "$1.js$2");
+    if (entry === "story-text-runtime.ts") source += "\nexport { portableCopy };\n";
+    if (entry === "layout.tsx") source = source.replace(/^import "\.\/[^"]+\.css";$/gm, "");
     if (legacy && entry === "page.tsx") {
       source = source
         .replace("(0.964 * examCondition(san, mindset, mental) / examCondition(65, mindset))", "(0.86 + san * 0.0016)")
@@ -35,7 +37,8 @@ export function loadGameEngine(legacy = false, configurePage = (source) => sourc
         .replace("examCondition(san, mindset, mental) / examCondition(72, mindset)", "1");
     }
     if (entry === "page.tsx") {
-      source = configurePage(source);
+      const cases = fs.readFileSync(new URL("./page-cases.fixture", import.meta.url), "utf8");
+      source = configurePage(source + "\n" + cases);
       const tree = ts.createSourceFile(entry, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
       let finalizer;
       const visit = (node) => {

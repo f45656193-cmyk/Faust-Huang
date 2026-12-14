@@ -1,6 +1,9 @@
 import { buildFutureEpilogue, type FutureRelationship } from "./future-epilogues.ts";
 import { futureLetterForCareer } from "./causal-life-events.ts";
+import { seniorScene, seniorEcho, seniorFictionCatalog, type SeniorThread } from "./senior-fiction.ts";
+import { seniorDate } from "./partner-life.ts";
 import { academicStoryEvent } from "./post-academic-text.ts";
+import { columnScene, columnEcho } from "./ink-stories.ts";
 import { examStoryCatalog, examStoryEvent } from "./post-exam-text.ts";
 import { endingStoryCatalog, endingStoryEvent } from "./post-ending-text.ts";
 import { selectionStoryCatalog, selectionStoryEvent } from "./post-selection-text.ts";
@@ -9,7 +12,14 @@ import { dropoutReceiptEvent, eventChoicesForDisplay } from "./held-choice-event
 import { advanceLowSanAftercare, healthExamAttendance, type LowSanHistory } from "./low-san.ts";
 import { healthExamAbsenceEvent, lowSanAftercareCount, lowSanAftercareEvent, lowSanEpilogueEvents, lowSanExitEvent, postHealthPauseEvent } from "./low-san-text.ts";
 import type { GameEvent } from "./game-data.ts";
+import { deskGifts } from "./desk-gifts.ts";
+import { deskEcho, faustAside, faustRehearsal } from "./treasure-stories.ts";
 import { regularReturnWeek } from "./regular-school.ts";
+import { editWish, isHigherTier, place, programList, regularTier, volunteerForm, type Wish } from "./university.ts";
+import {
+  applicationsFor, campusEcho, canConfirmUK, fileUK, horizonCatalog, horizonScene, householdBudget, invitedToInterview,
+  hasOtherReplies, needsFunding, outsideAdmission, receiveReplies, springLetter, withUKChoice, type Horizon,
+} from "./other-campuses.ts";
 
 export type PostSubject =
   | "语文"
@@ -42,6 +52,7 @@ export type MedalTier =
   | "none";
 
 export type PostCareerInput = {
+  seniorThread?: SeniorThread;
   seed: string;
   name: string;
   originId: string;
@@ -50,8 +61,13 @@ export type PostCareerInput = {
   retired: boolean;
   /** Earlier grades were already played on the normal school calendar. */
   regularSchoolCompleted?: boolean;
+  /** Actual attendance from the weekly school calendar, including the conversation at home. */
+  seniorMidtermAbsent?: boolean;
+  /** Only the current national team selection round is affected. */
+  selectionAbsent?: boolean;
   retirementLabel?: string;
   academics: number;
+  schoolPractice?: readonly number[];
   reasoning: number;
   biologyMastery: number;
   experiment: number;
@@ -97,6 +113,8 @@ export type PostChoice = {
 };
 
 export type GaokaoResult = {
+  // Comparable mark for merit awards across different papers, not the displayed grade.
+  standardTotal?: number;
   subjects: Record<PostSubject, number>;
   total: number;
   provinceRank: number;
@@ -116,6 +134,7 @@ export type StrongResult = {
 export type AdmissionResult = {
   admitted: boolean;
   school: string;
+  city?: string;
   major: string;
   routeLabel: string;
   ordinaryLine: number;
@@ -135,6 +154,9 @@ export type NationalSelection = {
 };
 
 export type PostCareerState = {
+  classGift?: { id: string; words: string; result?: string };
+  seniorChoices?: string[];
+  columnChoice?: string;
   version: 1;
   stage: string;
   resumeStage?: string;
@@ -157,6 +179,9 @@ export type PostCareerState = {
   interviewPrep: number;
   applicationTarget?: AdmissionTarget;
   applicationRoute?: ApplicationRoute;
+  earlyWish?: Wish;
+  regularWish?: Wish;
+  horizon?: Horizon;
   gaokaoForExperience?: boolean;
   gaokao?: GaokaoResult;
   strongResult?: StrongResult;
@@ -189,6 +214,7 @@ export type PostScene = {
   lead: string;
   detail: string;
   choices: PostChoice[];
+  form?: ReturnType<typeof volunteerForm>;
 };
 
 const subjectMax: Record<PostSubject, number> = {
@@ -202,31 +228,54 @@ const subjectMax: Record<PostSubject, number> = {
 
 const subjectNames = Object.keys(subjectMax) as PostSubject[];
 
-const schoolPools: Record<
-  Exclude<AdmissionTarget, "regular">,
-  Array<{ name: string; major: string }>
-> = {
-  qingbei: [
-    { name: "北辰大学", major: "生物科学" },
-    { name: "清岚大学", major: "生命科学" },
-  ],
-  "east-c9": [
-    { name: "之江大学", major: "生物工程" },
-    { name: "沪江大学", major: "生物科学" },
-    { name: "海城交通大学", major: "生物医学科学" },
-  ],
-  "other-c9": [
-    { name: "金陵大学", major: "生物科学" },
-    { name: "长安理工大学", major: "生物技术" },
-    { name: "瀚海科技大学", major: "生命科学" },
-  ],
-  "upper-985": [
-    { name: "岭南大学", major: "生物科学" },
-    { name: "华中生命科技大学", major: "生物工程" },
-    { name: "西川大学", major: "生物科学" },
-    { name: "齐鲁大学", major: "生物技术" },
-  ],
-};
+type Application = PostChoice & { route: ApplicationRoute; target: AdmissionTarget };
+
+function applicationOptions(tier: MedalTier): Application[] {
+  const routes: Application[] = [];
+  const add = (id: string, route: ApplicationRoute, target: AdmissionTarget, title: string, hint = "") =>
+    routes.push({ id, route, target, title, hint });
+  const gold = tier === "training-team" || tier === "gold";
+  if (tier === "training-team") {
+    add("apply-recommend-east", "recommendation", "east-c9", "接受保送");
+    add("apply-recommend-qingbei", "recommendation", "qingbei", "接受保送");
+  }
+  if (gold) add("apply-exception-qingbei", "exceptional", "qingbei", "申请破格强基", "笔试、面试");
+  if (gold || tier === "true-silver") {
+    add("apply-exception-east", "exceptional", "east-c9", "申请破格强基", "审核通过后免笔试");
+    add("apply-exception-985", "exceptional", "upper-985", "申请破格强基", "审核通过后免笔试");
+  } else {
+    add("apply-ordinary-east", "ordinary-strong", "east-c9", "报名普通强基");
+    add("apply-ordinary-other", "ordinary-strong", "other-c9", "报名普通强基");
+    add("apply-ordinary-985", "ordinary-strong", "upper-985", "报名普通强基");
+  }
+  return routes;
+}
+
+function placementFor(route: ApplicationRoute, target: AdmissionTarget, wish: Wish | undefined, input: PostCareerInput) {
+  const draw = hashSeed(input.seed + "-school-" + target);
+  return place(programList(route, target), wish, draw, input);
+}
+
+function applicationScene(state: PostCareerState, scene: PostScene, input: PostCareerInput): PostScene {
+  const options = applicationOptions(state.medalTier);
+  const form = volunteerForm(options.flatMap(o => programList(o.route, o.target)), state.earlyWish);
+  const choices = options.flatMap(({ id, route, target, title, hint }) => {
+    const proposal = placementFor(route, target, form.wish, input);
+    if (!proposal) return [];
+    return [{ id, title: title + " · " + proposal.school,
+      hint: [proposal.city, proposal.major, hint].filter(Boolean).join(" · ") }];
+  });
+  choices.push({ id: "apply-regular", title: "等高考出分再填普通志愿", hint: "" });
+  choices.push({ id: "horizon-plan", title: canConfirmUK(state.horizon) ? "回复英国学校，或另报港澳" : "和家里商量报考香港、澳门",
+    hint: "另行申请，保留内地普通志愿" });
+  return { ...scene, choices, form, detail: [scene.detail, springLetter(state.horizon)].filter(Boolean).join("\n\n") };
+}
+
+function regularList(state: PostCareerState) {
+  const { provinceRank = 0, participants = 0 } = state.gaokao ?? {};
+  return programList("regular", regularTier(provinceRank, participants));
+}
+
 
 function clamp(value: number, min = 0, max = 100) {
   return Math.max(min, Math.min(max, value));
@@ -307,6 +356,15 @@ function distributeInitialScore(
   subjects.物理 = round1(
     Math.min(subjectMax.物理 * 0.93, subjects.物理 + reasoningTransfer * 0.5),
   );
+  if (input.regularSchoolCompleted && input.schoolPractice?.length === subjectNames.length) {
+    // Carry some of each habit into senior year, not the last paper's lucky marks.
+    subjectNames.forEach((subject, index) => {
+      const practice = input.schoolPractice?.[index];
+      if (typeof practice !== "number" || !Number.isFinite(practice)) return;
+      const remaining = subjectMax[subject] - subjects[subject];
+      subjects[subject] = round1(subjects[subject] + remaining * (clamp(practice, 0, 1) - 0.32) * 0.22);
+    });
+  }
   return subjects;
 }
 
@@ -366,11 +424,11 @@ export function createPostCareer(input: PostCareerInput): PostCareerState {
     interviewPrep: 0,
     collapseWarnings: 0,
     history: [
-      input.lowSanHistory?.exit === "depleted" ? "竞赛安排结束，先暂停到校。" : input.regularSchoolCompleted
-        ? "退赛后，你在原班读到了高三开学。"
-        : input.retired
-        ? `${input.retirementLabel ?? "退赛谈话"}结束后，你回到了常规课堂。`
-        : `第二次全国决赛结束，你带着全国第${input.nationalRank ?? "—"}名回到班级。`,
+      input.lowSanHistory?.exit === "depleted" ? "竞赛安排结束，先暂停到校。"
+        : input.regularSchoolCompleted ? "开学这天，班牌上的年级换成了高三。"
+        : input.retired ? `${input.retirementLabel ?? "退赛谈话"}结束后，你回到了常规课堂。`
+        : input.nationalRank != null ? `全国决赛结束，你带着全国第${input.nationalRank}名回到班级。`
+        : "高三开学，你回到班里，领了第一叠复习讲义。",
     ],
   };
 }
@@ -517,6 +575,7 @@ function simulateSelectionExperiment(state: PostCareerState, seed: string) {
 }
 
 function simulateGaokao(state: PostCareerState, seed: string): GaokaoResult {
+  const paper = provincePaper(seed);
   const condition =
     clamp(0.91 + state.san * 0.0008 + state.mindset * 0.0007, 0.88, 1.04);
   const subjects = Object.fromEntries(
@@ -539,44 +598,76 @@ function simulateGaokao(state: PostCareerState, seed: string): GaokaoResult {
       ];
     }),
   ) as Record<PostSubject, number>;
-  const total = subjectNames.reduce((sum, subject) => sum + subjects[subject], 0);
+  // Only the harder questions vary here. Share their effect across the six
+  // papers in proportion to earned marks (or remaining points on easier papers).
+  const standard = subjectNames.reduce((sum, subject) => sum + subjects[subject], 0);
+  const total = clamp(Math.round(paper.toRaw(standard)), 0, 750);
+  let delta = total - standard;
+  let pool = delta < 0 ? standard : 750 - standard;
+  for (const subject of subjectNames) {
+    if (!delta || !pool) break;
+    const room = delta < 0 ? subjects[subject] : subjectMax[subject] - subjects[subject];
+    const share = Math.round(delta * room / pool);
+    subjects[subject] += share;
+    delta -= share;
+    pool -= room;
+  }
+  return { subjects, total, standardTotal: paper.toStandard(total), provinceRank: paper.rank(total), participants: paper.participants };
+}
+
+// A virtual cohort, not one named province. The same paper changes the
+// student's raw marks and the provincial score distribution together.
+export function provincePaper(seed: string) {
   const participants = 265000 + (hashSeed(`${seed}-gaokao-size`) % 260001);
-  // 以公开的一分一段表为锚点，再按本种子的省份规模同比缩放。
-  // 这样位次与分数保持单调，也不会出现普通志愿上985却排十万名之后。
+  const offset = -9 + 18 * (seededUnit(seed + "-gaokao-paper-a") + seededUnit(seed + "-gaokao-paper-b") - 1);
+  const stretch = 1 + offset / 80;
+  const toRaw = (score: number) => score + offset * clamp((score - 620) / 80, 0, 1);
+  const toStandard = (score: number) => score <= 620 ? score :
+    score >= 700 + offset ? score - offset : 620 + (score - 620) / stretch;
+  // Subject balance changes how thin the far tail gets, independently of
+  // the size of the cohort. Do not infer an exact top mark from a grouped bin.
+  const thinning = .0003 + .005 * seededUnit(seed + "-gaokao-tail");
+  const fluctuation = seededUnit(seed + "-gaokao-rank-noise") * 2 - 1;
   const rankAnchors: Array<[number, number]> = [
     [700, 0.00035], [690, 0.00176], [675, 0.00874], [660, 0.0241],
     [650, 0.03886], [640, 0.0578], [630, 0.082], [620, 0.1104],
     [610, 0.1439], [600, 0.1806], [590, 0.22], [580, 0.2616],
     [560, 0.3455], [540, 0.4307], [520, 0.5144], [500, 0.5954],
-    [450, 0.765], [400, 0.875], [300, 0.98],
+    [450, 0.765], [400, 0.875], [300, 0.98], [0, 1],
   ];
-  const provinceDifficultyShift =
-    (seededUnit(`${seed}-province-score-shift`) - 0.5) * 5;
-  const comparableScore = total + provinceDifficultyShift;
-  let percentile = rankAnchors[rankAnchors.length - 1][1];
-  for (let index = 0; index < rankAnchors.length - 1; index += 1) {
-    const [highScore, highPct] = rankAnchors[index];
-    const [lowScore, lowPct] = rankAnchors[index + 1];
-    if (comparableScore <= highScore && comparableScore >= lowScore) {
-      const t = (highScore - comparableScore) / (highScore - lowScore);
-      percentile = highPct + (lowPct - highPct) * t;
-      break;
+  const rank = (total: number) => {
+    const comparableScore = Math.max(0, toStandard(total));
+    const [[topScore, topPct], [nextScore, nextPct]] = rankAnchors;
+    let percentile = 1;
+    if (comparableScore > topScore) {
+      const above = comparableScore - topScore;
+      percentile = topPct * (topPct / nextPct) ** (above / (topScore - nextScore)) * Math.exp(-thinning * above ** 2);
+    } else {
+      for (let index = 1; index < rankAnchors.length; index += 1) {
+        const [highScore, highPct] = rankAnchors[index - 1];
+        const [lowScore, lowPct] = rankAnchors[index];
+        if (comparableScore >= lowScore) {
+          const t = (highScore - comparableScore) / (highScore - lowScore);
+          percentile = highPct + (lowPct - highPct) * t;
+          break;
+        }
+      }
     }
-    if (comparableScore > rankAnchors[0][0]) percentile = rankAnchors[0][1];
-  }
-  const provinceRank = Math.max(
-    1,
-    Math.round(
-      participants *
-        clamp(
-          percentile +
-            (seededUnit(`${seed}-gaokao-rank-noise`) - 0.5) * 0.002,
-          0.0001,
-          0.999,
-        ),
-    ),
-  );
-  return { subjects, total, provinceRank, participants };
+    // 头尾人数少时按比例缩小波动，避免一次扰动把不同分数都推到同一名。
+    const spread = Math.min(0.001, percentile * 0.1, (1 - percentile) * 0.1);
+    return clamp(Math.round(participants * (percentile + fluctuation * spread)), 1, participants);
+  };
+  const line = (target: AdmissionTarget) => {
+    let lo = 0, hi = 750;
+    while (lo < hi) {
+      const mid = Math.floor((lo + hi) / 2);
+      const tier = regularTier(rank(mid), participants);
+      if (tier === target || isHigherTier(tier, target)) hi = mid;
+      else lo = mid + 1;
+    }
+    return lo;
+  };
+  return { participants, toRaw, toStandard, rank, line };
 }
 
 function targetBaseline(target: AdmissionTarget, seed: string) {
@@ -592,7 +683,7 @@ function targetBaseline(target: AdmissionTarget, seed: string) {
   );
 }
 
-function simulateStrongWritten(state: PostCareerState, seed: string) {
+function simulateStrongWritten(state: PostCareerState, seed: string, approach: string) {
   const math = state.gaokao?.subjects.数学 ?? state.subjects.数学;
   const chemistry = state.gaokao?.subjects.化学 ?? state.subjects.化学;
   const player =
@@ -601,7 +692,8 @@ function simulateStrongWritten(state: PostCareerState, seed: string) {
     state.reasoning * 0.1 +
     state.strongPrep * 0.18 +
     state.san * 0.03 +
-    (seededUnit(`${seed}-strong-written-player`) - 0.5) * 16;
+    (seededUnit(`${seed}-${approach}-strong-written-player`) - 0.5) * 16;
+  // The order a player answers questions never changes the applicant pool.
   const participants =
     220 + (hashSeed(`${seed}-strong-written-size`) % 241);
   const target = state.applicationTarget ?? "upper-985";
@@ -637,10 +729,21 @@ function simulateStrongWritten(state: PostCareerState, seed: string) {
   };
 }
 
+function strongPoints(gaokao: number, assessment: number) {
+  return round1((gaokao / 750) * 850 + assessment * 1.5);
+}
+
+function strongComposite(state: PostCareerState, interview: number) {
+  const assessment = state.applicationRoute === "ordinary-strong"
+    ? ((state.strongResult?.written ?? 0) * 2 + interview) / 3
+    : interview;
+  return strongPoints(state.gaokao?.total ?? totalKnowledge(state), assessment);
+}
+
 function simulateStrongInterview(state: PostCareerState, seed: string) {
   const routeBoost =
     state.applicationRoute === "exceptional"
-      ? state.medalTier === "gold"
+      ? (state.medalTier === "gold" || state.medalTier === "training-team")
         ? 13
         : state.medalTier === "true-silver"
           ? 9
@@ -659,59 +762,40 @@ function simulateStrongInterview(state: PostCareerState, seed: string) {
         (seededUnit(`${seed}-strong-interview`) - 0.5) * 18,
     ),
   );
-  const highExam = state.gaokao?.total ?? totalKnowledge(state);
-  const schoolScore =
-    state.applicationRoute === "ordinary-strong"
-      ? ((state.strongResult?.written ?? 0) * 2 + interview) / 3
-      : interview;
-  const composite = round1((highExam / 750) * 850 + schoolScore * 1.5);
-  return { interview, composite };
+  return { interview, composite: strongComposite(state, interview) };
 }
 
-function pickSchool(target: Exclude<AdmissionTarget, "regular">, seed: string) {
-  const pool = schoolPools[target];
-  return pool[hashSeed(`${seed}-school-${target}`) % pool.length];
+function confirmedSchool(state: PostCareerState, target: AdmissionTarget, input: PostCareerInput) {
+  const route = state.applicationRoute ?? "ordinary-strong";
+  // A save made before the addition of school selection only has a tier.
+  return placementFor(route, target, state.earlyWish, input) ?? placementFor(route, target, undefined, input)!;
 }
 
 function regularAdmission(
   state: PostCareerState,
-  seed: string,
+  input: PostCareerInput,
 ): AdmissionResult {
-  const total = state.gaokao?.total ?? totalKnowledge(state);
-  const rankFraction = state.gaokao
-    ? state.gaokao.provinceRank / state.gaokao.participants
-    : 1;
-  const candidates =
-    rankFraction <= 0.0025
-      ? schoolPools.qingbei
-      : rankFraction <= 0.025
-        ? schoolPools["east-c9"]
-        : rankFraction <= 0.055
-          ? schoolPools["other-c9"]
-          : rankFraction <= 0.12
-            ? schoolPools["upper-985"]
-            : [
-                { name: "临江师范大学", major: "生物科学" },
-                { name: "青岚理工大学", major: "生物工程" },
-                { name: "云泽医科大学", major: "基础医学" },
-              ];
-  const school = candidates[hashSeed(`${seed}-regular-admission`) % candidates.length];
-  const admitted985 = rankFraction <= 0.12;
+  const list = regularList(state);
+  const { wish } = volunteerForm(list, state.regularWish);
+  const school = place(list, wish, hashSeed(input.seed + "-regular-admission"), input)!;
+  const admitted985 = school.tier !== "regular";
   return {
     admitted: true,
-    school: school.name,
+    school: school.school,
+    city: school.city,
     major: school.major,
     routeLabel: admitted985 ? "普通高考志愿" : "普通本科志愿",
-    ordinaryLine: targetBaseline(admitted985 ? "upper-985" : "regular", seed),
-    title: admitted985 ? "一张靠自己追回来的通知书" : "另一条可以继续生长的路",
-    letter: `${school.name}决定录取你进入${school.major}专业。`,
+    ordinaryLine: provincePaper(input.seed).line(school.tier),
+    title: admitted985 ? "一张靠自己追回来的通知书" : "信封上的校名",
+    letter: `${school.school}决定录取你进入${school.major}专业。`,
   };
 }
 
 function resolveAdmission(
   state: PostCareerState,
-  seed: string,
+  input: PostCareerInput,
 ): AdmissionResult {
+  const seed = input.seed;
   if (
     state.applicationRoute === "recommendation" &&
     state.medalTier === "training-team"
@@ -720,33 +804,34 @@ function resolveAdmission(
       state.applicationTarget && state.applicationTarget !== "regular"
         ? state.applicationTarget
         : "east-c9";
-    const school = pickSchool(recommendationTarget, seed);
+    const school = confirmedSchool(state, recommendationTarget, input);
     return {
       admitted: true,
-      school: school.name,
+      school: school.school,
+      city: school.city,
       major: school.major,
       routeLabel: "国家集训队保送",
-      ordinaryLine: targetBaseline(recommendationTarget, seed),
+      ordinaryLine: provincePaper(seed).line(recommendationTarget),
       title: "名单上最早确定的名字",
-      letter: `${school.name}确认接收你进入${school.major}专业。录取不以高考成绩为条件。`,
+      letter: `${school.school}确认接收你进入${school.major}专业。录取不以高考成绩为条件。`,
     };
   }
   const target = state.applicationTarget;
   if (state.applicationRoute === "regular" || !target || target === "regular")
-    return regularAdmission(state, seed);
+    return regularAdmission(state, input);
   if (
     (state.applicationRoute === "ordinary-strong" ||
       (state.applicationRoute === "exceptional" && target === "qingbei")) &&
     !state.strongResult?.enteredInterview
   )
-    return regularAdmission(state, `${seed}-strong-failed`);
+    return regularAdmission(state, input);
 
-  const total = state.gaokao?.total ?? totalKnowledge(state);
-  const ordinaryLine = targetBaseline(target, seed);
+  const paper = provincePaper(seed);
+  const ordinaryLine = paper.line(target);
   const route = state.applicationRoute;
   const medalBoost =
     route === "exceptional"
-      ? state.medalTier === "gold"
+      ? (state.medalTier === "gold" || state.medalTier === "training-team")
         ? target === "qingbei"
           ? 15
           : 74
@@ -764,22 +849,12 @@ function resolveAdmission(
               ? 8
               : 0
       : 0;
-  const writtenBoost =
-    route === "ordinary-strong"
-      ? clamp((state.strongResult?.written ?? 45) - 50, -8, 22) * 0.8
-      : 0;
-  const interviewBoost = clamp(
-    (state.strongResult?.interview ?? 48) - 48,
-    -10,
-    22,
-  );
   const targetRisk =
     target === "qingbei" ? 9 : target === "east-c9" ? 3 : target === "other-c9" ? 0 : -4;
   const annualDemand =
     (seededUnit(`${seed}-recruiting-demand-${target}`) - 0.5) * 18;
-  const effective = total + medalBoost + writtenBoost + interviewBoost + annualDemand;
   const threshold =
-    ordinaryLine -
+    targetBaseline(target, seed) -
     (route === "ordinary-strong"
       ? target === "east-c9"
         ? 21
@@ -792,12 +867,24 @@ function resolveAdmission(
           ? 27
           : 16) +
     targetRisk;
-  const admitted = effective >= threshold;
-  if (!admitted) return regularAdmission(state, `${seed}-fallback`);
-  const school = pickSchool(target, seed);
+  // Translate the year's route-specific line to the same 1,000 points shown to
+  // the player. Older saves may contain just the component scores.
+  // Calibration point for the former 750-point scale, not a cap on either exam.
+  const referenceAssessment = 52;
+  const standardLine = threshold - medalBoost - annualDemand;
+  // Written-route finalists also bring a written mark, not just a typical
+  // interview. Translate the gaokao part only; keep one cutoff per cohort.
+  const finalAssessment = route === "ordinary-strong" ? 75 : referenceAssessment;
+  const equivalent = standardLine - (finalAssessment - referenceAssessment) * 1.5 * 750 / 850;
+  const cutoff = strongPoints(paper.toRaw(equivalent), finalAssessment);
+  const composite = state.strongResult?.composite ?? strongComposite(state, state.strongResult?.interview ?? 48);
+  const admitted = composite >= cutoff;
+  if (!admitted) return regularAdmission(state, input);
+  const school = confirmedSchool(state, target, input);
   return {
     admitted: true,
-    school: school.name,
+    school: school.school,
+    city: school.city,
     major: school.major,
     routeLabel:
       route === "exceptional" ? "竞赛破格强基" : "普通强基计划",
@@ -806,7 +893,7 @@ function resolveAdmission(
       route === "exceptional"
         ? "奖牌的另一种含义"
         : "笔试之后，门真的开了",
-    letter: `${school.name}强基计划录取你进入${school.major}专业。`,
+    letter: `${school.school}强基计划录取你进入${school.major}专业。`,
   };
 }
 
@@ -830,6 +917,7 @@ function endingFor(
   const title =
     international === "金牌"
       ? "世界尽头仍有一道实验题"
+      : state.horizon?.held && admission.school !== state.horizon.domestic?.school ? admission.title
       : state.applicationRoute === "recommendation"
         ? "名单上最早确定的名字"
         : admission.routeLabel === "竞赛破格强基"
@@ -861,6 +949,13 @@ function endingFor(
     internationalMedal: international,
     nationalTeamSelected: state.nationalSelection.selected,
   });
+  const closing = seniorEcho(input.seniorThread, state.seniorChoices);
+  if (closing) future.paragraphs.push(closing);
+  const abroad = campusEcho(state, admission);
+  if (abroad) future.paragraphs.unshift(abroad);
+  const column = columnEcho(state.columnChoice);
+  if (column) future.paragraphs.push(column);
+  future.paragraphs.push(...deskEcho(input.lifeTags ?? [], state.seniorChoices));
   future.paragraphs.push(...lowSanEpilogueTail(input.lowSanHistory, customizeEvent).map(({ text }) => text));
   return {
     title,
@@ -955,6 +1050,18 @@ function stageAfterGaokao(state: PostCareerState) {
 
 function stageAfterFamilyMidterm(state: PostCareerState) {
   return state.nationalSelection.eligible && state.nationalSelection.finalRank == null ? "selection-experiment" : "mock1";
+}
+
+function pendingSeniorScene(state: PostCareerState, input: PostCareerInput) {
+  if (state.san < 25 || input.lowSanHistory?.exit) return null;
+  if (state.stage === "mock1" && input.lifeTags?.includes("treasure:faust-reader") &&
+      !state.seniorChoices?.some(id => id.startsWith("desk-faust-"))) return faustRehearsal;
+  if (state.stage === "midterm" && !state.columnChoice && input.lifeTags?.includes("文艺青年")) return columnScene;
+  if (state.stage === "mock2" && !state.seniorChoices?.some(id => id.startsWith("couple-senior-"))) {
+    const partner = input.relationships?.find(r => r.route === "dating" && !r.friendshipBoundary && !r.secretContact);
+    if (partner?.name && partner.personalityKey) return seniorDate(partner.personalityKey, partner.name);
+  }
+  return seniorScene(input.seniorThread, state.stage, state.seniorChoices);
 }
 
 function pendingFutureLetter(state: PostCareerState, input: PostCareerInput) {
@@ -1076,6 +1183,99 @@ function postHealthPaused(state: PostCareerState) {
   return state.san <= 0 && !["ending", "dropout-receipt", "low-san-aftercare"].includes(state.stage);
 }
 
+type AbsentScript = {
+  title: string;
+  body: string;
+  choices: [id: string, title: string, result: string][];
+};
+
+const missedMidterm: AbsentScript = {
+  title: "窗台上有一套没拆的期中卷",
+  body: "你没赶上这次期中考。进教室时，数学老师正问最后一题有几个人做出来了。后排举了两只手，过了一会儿，其中一只又缩了回去。你也想看看那道题。同桌朝窗台努了努嘴：“你那份我拿夹子夹上了。别翻到最底下，底下有答案。”",
+  choices: [
+    ["midterm-review", "趁老师还在讲，挑几道眼生的看看", "你顺着黑板上的题号往下找。前两步刚好能跟上，第三步老师拿手擦了，改了个符号。你把两种写法都记下来。课间去问，老师看了半天，笑了一下：“我都擦那么快了，你还抄上了。”他给你另换了个数，让你算给他看。"],
+    ["midterm-pressure", "把答案抽出来，找时间掐表做一遍", "同桌怕说漏嘴，把几个讲得最热闹的人赶到了走廊。接下来几晚，你把散着的自习拼成了一场一场考试。闹钟响的那一刻，你还在往下写。写到纸边才想起来，今天其实没人收卷。"],
+    ["midterm-talk", "问同桌，刚才怎么又把手放下了", "“算出来了啊，算出来一个人有负三块钱。”同桌翻出草稿，把那行字指给你看。你俩从第一步算起，算到一半，窗外有人来喊吃饭。你拿笔在出错的地方画了个圈。去食堂的路上，他还在跟你争，欠三块难道就不算钱了？"],
+  ],
+};
+
+const missedMidtermAtHome: Record<NonNullable<PostCareerInput["familyProfileKey"]>, AbsentScript> = {
+  anxious: {
+    title: "母亲把班主任的号码拨了两遍",
+    body: "第一遍没人接。第二遍接通了，母亲问能不能补考。你听不清那头说什么，只听见她又问了一句：“那下回呢？”挂了电话，她坐到你床沿上，手里还攥着手机。你把脚往里收了收，让她坐稳些。",
+    choices: [
+      ["family-anxious-calendar", "把明天要带的东西写给她看", "你在挂历上写下课本、练习册和那套期中卷。母亲拿笔在旁边添了水杯。躺下以后，你总觉得漏了一样，起来看见她也在看。你俩对着那四样东西，又数了一遍。"],
+      ["family-anxious-boundary", "“妈，今晚别再打电话了。”", "她站起来，说她打电话还不是为了你。门关上，过了好一阵，你听到客厅里响起电视剧的片头曲。你在那支熟得能哼出来的曲子里睡着了。"],
+      ["family-anxious-confess", "“其实我也怕下次还去不了。”", "说到“下次”，你一下子哽住了。母亲把手机搁到床头，按着被子里你的脚，问你冷不冷。你摇头，她就坐在那里。脚趾头动一下，她的手也跟着动一下。"],
+    ],
+  },
+  results: {
+    title: "父亲在台历上圈了一个星期天",
+    body: "“要不在家考？我给你看时间。”父亲翻到星期天，发现一天排不下六门，又往前翻了一页。你看见上面记着他要值班。他用笔把值班两个字描粗了些，等你开口。",
+    choices: [
+      ["family-results-target", "“先试一门，数学吧。”", "星期天下午，父亲当真坐在你对面，拿了一张报纸打发时间。你卡在一道几何题上，听见他翻了七八回版。时间到，他问你哪一章还要练。你翻到目录，给他指了两处。"],
+      ["family-results-cost", "“你又找谁换班了？”", "父亲说还没换。你问他上回替你开家长会欠的那个夜班还了没有。他把笔帽扣上，停了停，说就这周六还。后来你们商量，等他睡醒再一起翻一遍卷子。"],
+      ["family-results-own", "“我自己来，周日你去上班。”", "父亲说那就随你，语气跟平常说随你吃什么不大一样。周日你只做了半张卷，花了一个钟头才弄懂一道以前老跳过去的题。你把那道题折在最上面，没等他来验收。"],
+    ],
+  },
+  longterm: {
+    title: "冰箱上的复习表短了一截",
+    body: "期中那几天的安排被剪掉了。父亲拿两块磁铁把前后两截接上，一看日期，自己先笑了：“这下倒好，连过两个星期四。”你问剪下来的那条呢。他从围裙兜里摸了半天，掏出一小团纸。",
+    choices: [
+      ["family-longterm-review", "把后半截揭下来，重新排一遍", "你们把没听的几节课摊到三个周末。父亲写得太满，写到最后发现没给吃饭留地方。你伸手擦去最挤的两行，他把笔递给你，腾出手去灶台揭锅盖。"],
+      ["family-longterm-space", "中间空几天，留给散步", "两块磁铁之间露出一道白。头天晚上，父亲走到小区门口就想往回拐，你拉他去看河边刚铺好的路。回到家还有一会儿工夫，正够你读完老师圈的那一页。"],
+      ["family-longterm-ambition", "“这几天的课，我想全补上。”", "父亲把那团纸在桌沿上捋平。你照着抄进本子，连着几晚赶到了最后一项。等你把最后一页翻过去，客厅里的灯已经灭了，冰箱嗡的一声又响起来。"],
+    ],
+  },
+  open: {
+    title: "饭桌上多了一把小剪刀",
+    body: "母亲从同事家带回来一摞旧卷子，问你有用没有。“没用就剪了垫花盆，正好漏土。”她说着已经沿着卷角剪了个圆。你这次期中没去，白天在班里听了一整天人家议论试题，回了家，连花盆底下也是题。",
+    choices: [
+      ["family-open-ask", "请她帮忙找找带批注的那几张", "母亲照着红笔多的往外挑，挑出一张作文，旁边密密麻麻改了三遍开头。你念一句她笑一句，念到最后，她偏说还是第一遍好。你又从头读了一遍。"],
+      ["family-open-silence", "接过剪刀，帮她垫花盆", "你们把报纸铺在地上，换了两盆土。最后一只盆底下露出半句“试分析原因”，你举给母亲看。她想都没想就答：“水浇多了。”你笑得把土撒了一地。"],
+      ["family-open-decision", "“我只留英语，剩下的归你。”", "你挑出几篇没读过的文章，把其余的推回去。母亲问挑完了没，你点头。她咔嚓一剪子下去，你险些叫停。晚上你把留下的几张读完，倒也刚好。"],
+    ],
+  },
+};
+
+const missedSelection: Record<"selection-theory" | "selection-experiment", AbsentScript> = {
+  "selection-theory": {
+    title: "领队来电话的时候，理论场已经开考了",
+    body: "身体撑不住，你没能去考场。领队说已经替你办了缺考，后面的实验也不用赶了。你应了声好。他又问寄回资料的地址，问到邮编时，你忽然一个数字都想不起来。",
+    choices: [["selection-theory-absent", "把地址报完", "你从旧信封上找到了邮编。领队在那头复述一遍，说有空回学校坐坐。因病缺席理论场，往后的国家队选拔也就到此为止了。挂了电话，你把实验那天的车票也退了。"]],
+  },
+  "selection-experiment": {
+    title: "实验场少来一个人",
+    body: "你因病没能去参加实验选拔。领队打电话来说，理论场的成绩还在，但少这一场，最后的名单就排不进去了。你问他，上次跟你住一屋的那几个知不知道。领队说知道，早上点名的时候就跟大家说过了。",
+    choices: [["selection-exp-absent", "把训练本合上", "本子最后一页是去考理论那天记的车次，下面特意空了几行，打算记实验场的事。你把笔从书脊里抽出来，放回笔袋。国家队选拔的最后一场，你缺席了。"]],
+  },
+};
+
+function absenceEvent(stage: string, input: Pick<PostCareerInput, "seniorMidtermAbsent" | "selectionAbsent" | "familyProfileKey">): GameEvent | undefined {
+  const profile = input.familyProfileKey && Object.hasOwn(missedMidtermAtHome, input.familyProfileKey) ? input.familyProfileKey : "results";
+  const script = input.seniorMidtermAbsent && stage === "midterm" ? missedMidterm
+    : input.seniorMidtermAbsent && stage === "family-midterm" ? missedMidtermAtHome[profile]
+    : input.selectionAbsent && (stage === "selection-theory" || stage === "selection-experiment") ? missedSelection[stage]
+    : undefined;
+  if (!script) return undefined;
+  const base = academicStoryEvent(stage, profile) ?? selectionStoryEvent(stage);
+  if (!base) return undefined;
+  const variant = stage === "family-midterm" ? `absent-${profile}` : "absent";
+  return {
+    ...base,
+    id: `post-career-editor-${stage}-${variant}`,
+    label: `${base.label} · 缺考`,
+    title: script.title, body: [script.body],
+    archive: {
+      ...base.archive, variantKey: variant, variantLabel: `${base.archive?.variantLabel ?? base.label} · 缺考`,
+      timingNote: stage.startsWith("selection-") ? "本轮选拔因健康原因缺席" : "高三上学期未参加期中考试",
+    },
+    choices: script.choices.map(([id, title, result]) => ({
+      id: `${stage}-${variant}-${id}`, title, preview: "", result, effects: {},
+    })),
+  };
+}
+
 function liveAcademicEvent(state: PostCareerState, input: PostCareerInput, customizeEvent: (event: GameEvent) => GameEvent): GameEvent | undefined {
   const relation = state.stage === "gaokao-eve" ? gaokaoEveContact(input) : undefined;
   const variant = state.stage === "gaokao-eve"
@@ -1085,13 +1285,14 @@ function liveAcademicEvent(state: PostCareerState, input: PostCareerInput, custo
         ? usesInterviewOnly(state) ? "interview"
           : stageAfterGaokao(state) === "strong-written" ? "written" : "regular"
         : "default";
-  const entry = academicStoryEvent(state.stage, input.familyProfileKey)
+  const entry = absenceEvent(state.stage, input)
+    ?? academicStoryEvent(state.stage, input.familyProfileKey)
     ?? examStoryEvent(state.stage, variant)
     ?? endingStoryEvent(state.stage, state.gaokao != null)
     ?? selectionStoryEvent(state.stage, state.nationalSelection.selected === true)
     ?? (relation ? examStoryEvent("gaokao-eve", "reserved") : undefined);
   if (!entry) return undefined;
-  const edited = customizeEvent(entry);
+  const edited = customizeEvent(state.stage === "first-review" ? withUKChoice(entry) : entry);
   const prefix = `${entry.id.slice("post-career-editor-".length)}-`;
   const resolveText = (text: string) => text
     .replaceAll("{高考总分}", state.gaokao?.total.toFixed(1) ?? "—")
@@ -1133,6 +1334,10 @@ export function getPostScene(
   const pendingLetter = pendingFutureLetter(state, input);
   const letter = pendingLetter ? customizeEvent(pendingLetter) : null;
   if (letter) return postSceneFromEvent(letter, "你把信铺在桌上，准备决定怎样答复当时的自己。");
+  const serial = pendingSeniorScene(state, input);
+  if (serial) return postSceneFromEvent(customizeEvent(serial));
+  const horizon = horizonScene(state, input, customizeEvent);
+  if (horizon) return horizon.scene;
   const reentry = postReentryEvent(state, input);
   if (reentry) return postSceneFromEvent(customizeEvent(reentry));
   const academic = liveAcademicEvent(state, input, customizeEvent);
@@ -1151,9 +1356,9 @@ export function getPostScene(
   const scenes: Record<string, PostScene> = {
     application: {
       kicker: "APRIL · APPLICATION",
-      title: "报名表上只能留一所学校",
+      title: "班主任收升学意向表",
       lead:
-        "打印出来的简章夹在一模答题卡下面，几所学校的校测日期都画了圈。班主任来收统计表，问你准备填哪一格。先前打的两个勾还留在纸上，你把报名页面打开，选择框里只能放一个校名。",
+        "班主任收统计表，收到了你前面一排。几份招生简章摊在桌上，纸边让你翻得起了毛。你把前几天画过圈的城市又看了一遍，拿笔在其中一个旁边写下专业名。",
       detail:
         state.medalTier === "training-team"
           ? "你有保送资格，也可选竞赛破格或普通志愿。"
@@ -1222,12 +1427,11 @@ export function getPostScene(
       ],
     },
     admission: {
-      kicker: "JULY · ADMISSION",
-      title: state.applicationRoute === "recommendation" ? "通知书寄出了吗" : "查询页面开放了",
-      lead:
-        state.applicationRoute === "recommendation"
-          ? "老师把寄送页面转给你，让你把地址再核对一遍。学校早已确认接收，家里人直到今天还会问，什么时候能收到写着你名字的那封信。你把门牌那栏重新看了一眼，页面下方已经可以点开录取信息。"
-          : "查询刚开放时，页面打不开，班群里已经有人贴出了截图。你把准考证号重新输过一遍，把光标移到按钮上。外面有人叫你吃饭，你回了一声等一下，手机上的圆圈转完了，页面这次没退回去。",
+      kicker: state.applicationRoute === "recommendation" ? "JULY · ADMISSION" : "JUNE · PREFERENCES",
+      title: state.applicationRoute === "recommendation" ? "通知书寄出了吗" : "志愿表上的第一行",
+      lead: state.applicationRoute === "recommendation"
+        ? "老师请你核对收件地址。你蹲在家门口，一字一字对着门牌念。念到最后一个数字，门从里面开了，家里人问你，是不是通知书来了。"
+        : "招生计划那本厚书摊不开，你拿水杯压住书脊。桌旁那张草稿上，一行是学校，一行是专业。家里人把椅子往你这边挪了挪，等你把第一行念给他们听。",
       detail: "",
       choices: [
         {
@@ -1247,63 +1451,30 @@ export function getPostScene(
   };
   const scene = scenes[state.stage] ?? postSceneFromEvent(postReentryEvent({ ...state, stage: "return" }, input)!);
   if (healthExam?.attendance === "optional") scene.choices.push({ id: "health-post-absence", title: "为本场请假", hint: "" });
-  if (state.stage !== "application") return scene;
-
-  const choices: PostChoice[] = [];
-  if (state.medalTier === "training-team") {
-    choices.push({
-      id: "apply-recommend-east",
-      title: "接受华东C9层级高校保送",
-      hint: "",
-    });
-    choices.push({
-      id: "apply-recommend-qingbei",
-      title: "接受清北层级高校保送",
-      hint: "",
-    });
+  if (state.stage === "application") {
+    const application = applicationScene(state, scene, input);
+    if (application.choices.some(c => c.id.startsWith("apply-recommend-"))) {
+      application.lead = faustAside("offer", input.lifeTags, customizeEvent) || application.lead;
+    }
+    return application;
   }
-  if (["training-team", "gold"].includes(state.medalTier)) {
-    choices.push({
-      id: "apply-exception-qingbei",
-      title: "用国奖破格申请清北层级强基",
-      hint: "参加笔试和面试",
-    });
+  if (state.stage === "admission" && state.gaokao && state.applicationRoute !== "recommendation") {
+    scene.lead = faustAside("major", input.lifeTags, customizeEvent) || scene.lead;
+    const form = volunteerForm(regularList(state), state.regularWish);
+    const candidate = regularAdmission(state, input);
+    if (state.applicationRoute === "regular" && state.horizon?.applications?.length) return {
+      ...scene, form, detail: "内地志愿先填好，普通批结果要等到七月。其他学校有各自的答复期限。",
+      choices: [{ id: "admission-open", title: "提交内地普通志愿",
+        hint: [candidate.city, candidate.school, candidate.major].join(" · ") }],
+    };
+    return {
+      ...scene, form,
+      detail: state.applicationRoute === "regular" ? "" : "强基未录取时，按这张普通志愿表投档。",
+      choices: [{ id: "admission-open", title: "确认志愿，查看录取结果",
+        hint: [candidate.city, candidate.school, candidate.major].join(" · ") }],
+    };
   }
-  if (["training-team", "gold", "true-silver"].includes(state.medalTier)) {
-    choices.push({
-      id: "apply-exception-east",
-      title: "用国奖破格申请华东C9层级强基",
-      hint: "破格审核通过后免笔试",
-    });
-    choices.push({
-      id: "apply-exception-985",
-      title: "用国奖申请一所中上游985",
-      hint: "破格审核通过后免笔试",
-    });
-  }
-  if (!["training-team", "gold", "true-silver"].includes(state.medalTier)) {
-    choices.push({
-      id: "apply-ordinary-east",
-      title: "报名华东C9层级普通强基",
-      hint: "",
-    });
-    choices.push({
-      id: "apply-ordinary-other",
-      title: "报名其他C9普通强基",
-      hint: "",
-    });
-    choices.push({
-      id: "apply-ordinary-985",
-      title: "报名中上游985普通强基",
-      hint: "",
-    });
-  }
-  choices.push({
-    id: "apply-regular",
-    title: "不报强基，只走普通高考志愿",
-    hint: "",
-  });
-  return { ...scene, choices };
+  return scene;
 }
 
 export function advancePostCareer(
@@ -1312,12 +1483,32 @@ export function advancePostCareer(
   input: PostCareerInput,
   customizeEvent?: (event: GameEvent) => GameEvent,
 ): PostCareerState {
+  if (choiceId.startsWith("wish-")) {
+    if (state.stage !== "application" && state.stage !== "admission") return state;
+    const form = getPostScene(state, input, customizeEvent).form;
+    const wish = form && editWish(form, choiceId);
+    if (!wish) return state;
+    return state.stage === "application" ? { ...state, earlyWish: wish } : { ...state, regularWish: wish };
+  }
   const next = advancePostCareerChoice(state, choiceId, input, customizeEvent);
   if (next === state) return state;
   const motion = next.lastResult ? postCareerStoryMotion(state, input) : "none";
   // A later choice can leave the previous text in place, but must not replay its motion.
   return motion !== "none" ? { ...next, lastResultMotion: motion }
     : next.lastResultMotion ? { ...next, lastResultMotion: undefined } : next;
+}
+
+// A paid hold is not yet an admission in the archive. Only the chosen letter can
+// trigger the post-admission stage, including for a player selected for the IBO.
+function acceptLetter(state: PostCareerState, admission: AdmissionResult, input: PostCareerInput,
+  customize: (event: GameEvent) => GameEvent): PostCareerState {
+  const closing = state.stage.startsWith("horizon-") ? state.lastResult : "";
+  if (state.nationalSelection.selected) return {
+    ...state, admission, stage: "international", lastResult: [closing, admission.letter].filter(Boolean).join("\n\n"),
+    history: [...state.history, admission.letter],
+  };
+  return { ...state, admission, ending: endingFor(state, admission, input, closing, customize),
+    stage: "ending", lastResult: admission.letter };
 }
 
 function advancePostCareerChoice(
@@ -1389,6 +1580,73 @@ function advancePostCareerChoice(
   }
   // 信件回到原阶段后，重复点击/旧按钮不能当成期中考试的默认选择。
   if (choiceId.startsWith("letter-future-")) return state;
+  const serial = pendingSeniorScene(state, input);
+  if (serial) {
+    const choice = customizeEvent(serial).choices.find(item => item.id === choiceId);
+    if (!choice) return state;
+    const recorded = serial.id === columnScene.id ? { ...state, columnChoice: choice.id }
+      : { ...state, seniorChoices: [...state.seniorChoices ?? [], choice.id] };
+    return update(recorded, {
+      stage: state.stage, ...choice.effects, result: choice.result,
+    });
+  }
+  if (/^(senior-story-|ink-column-|couple-senior-|desk-faust-)/.test(choiceId)) return state;
+  const roll = (key: string) => seededUnit(input.seed + "-horizon-" + key);
+  if (state.stage.startsWith("horizon-")) {
+    const choice = horizonScene(state, input, customizeEvent)?.available.find(c => c.id === choiceId);
+    if (!choice) return state;
+    const h = state.horizon ?? {};
+    const result = choice.result;
+    const recorded = { ...state, history: [...state.history, result], lastResult: result };
+    if (state.stage === "horizon-draft") {
+      if (choiceId === "horizon-back") return { ...recorded, stage: "first-review" };
+      const uk = choiceId === "horizon-writing" ? "writing" : choiceId === "horizon-speaking" ? "speaking" : "language";
+      const horizon = fileUK(input, state, uk, roll);
+      const english = uk === "writing" ? 5 : uk === "speaking" ? 6 : 8;
+      return update({ ...state, horizon }, {
+        stage: state.nationalSelection.eligible ? "selection-theory" : "midterm",
+        gains: { 英语: english, 语文: 10 - english, 数学: 2, 化学: 1, 生物: 2 },
+        san: -7, result: result.replaceAll("{雅思总分}", horizon.ielts.toFixed(1)),
+      });
+    }
+    if (state.stage === "horizon-plans") {
+      if (choiceId === "horizon-cancel") return { ...recorded, stage: "application" };
+      const applications = applicationsFor(h, choiceId, input.originId === "wealthy-family");
+      const plan: PostCareerState = { ...state, horizon: { ...h, applications },
+        applicationRoute: "regular", applicationTarget: "regular", earlyWish: undefined };
+      return needsFunding(plan.horizon!)
+        ? { ...plan, stage: "horizon-aid", history: recorded.history, lastResult: result }
+        : update(plan, { stage: "second-review", result, san: -applications.length });
+    }
+    if (state.stage === "horizon-aid") {
+      const requestedAid = choiceId === "horizon-fund";
+      return update({ ...state, horizon: { ...h, requestedAid } }, {
+        stage: "second-review", result, san: -((h.applications?.length ?? 1) + (requestedAid ? 2 : 0)),
+      });
+    }
+    if (state.stage === "horizon-interview") return receiveReplies(recorded, input, roll, choiceId);
+    if (state.stage === "horizon-hk-answer") {
+      if (choiceId === "horizon-pass-hk") return hasOtherReplies(h)
+        ? { ...recorded, stage: "horizon-hold" }
+        : acceptLetter(recorded, resolveAdmission(state, input), input, customizeEvent);
+      return acceptLetter({ ...recorded, horizon: { ...h, held: "hk" } }, outsideAdmission("hk", state), input, customizeEvent);
+    }
+    if (state.stage === "horizon-hold") {
+      const held = choiceId === "horizon-hold-mo" ? "mo" : choiceId === "horizon-hold-uk" ? "uk" : undefined;
+      const domestic = resolveAdmission(state, input);
+      if (!held) return acceptLetter(recorded, domestic, input, customizeEvent);
+      return { ...recorded, stage: "horizon-compare", horizon: { ...h, held, domestic }, lastResult: result + "\n\n" + domestic.letter };
+    }
+    if (state.stage === "horizon-compare" && h.held && h.domestic) {
+      return acceptLetter(recorded, choiceId === "horizon-stay" ? h.domestic : outsideAdmission(h.held, state), input, customizeEvent);
+    }
+    return state;
+  }
+  if (choiceId === "horizon-plan" && state.stage === "application") {
+    return { ...state, stage: "horizon-plans", lastResult: undefined,
+      horizon: { ...state.horizon, budget: householdBudget(input, state, roll) } };
+  }
+  if (choiceId.startsWith("horizon-") && !(state.stage === "first-review" && choiceId === "horizon-uk")) return state;
   const reentryEvent = postReentryEvent(state, input);
   const reentryChoice = reentryEvent && customizeEvent(reentryEvent).choices.find((item) => item.id === choiceId);
   if (reentryEvent && !reentryChoice) return state;
@@ -1456,6 +1714,10 @@ function advancePostCareerChoice(
     });
   }
   if (state.stage === "first-review" && academicChoice) {
+    if (choiceId === "horizon-uk") return {
+      ...state, stage: "horizon-draft", lastResult: academicChoice.result,
+      history: [...state.history, academicChoice.result],
+    };
     const nextStage = state.nationalSelection.eligible
       ? "selection-theory"
       : "midterm";
@@ -1482,6 +1744,16 @@ function advancePostCareerChoice(
       mindset: 1,
       result: academicChoice.result,
     });
+  }
+  if (academicChoice && (choiceId === "selection-theory-absent" || choiceId === "selection-exp-absent")) {
+    const theory = state.stage === "selection-theory";
+    const { theoryScore, theoryRank } = state.nationalSelection;
+    // selected=false indicates a completed selection in the epilogue. Absence has no final result.
+    return healthIntervention({
+      ...state,
+      nationalSelection: theory ? { eligible: false } : { eligible: false, theoryScore, theoryRank },
+      lastResult: academicChoice.result, history: [...state.history, academicChoice.result],
+    }, theory ? "midterm" : "mock1");
   }
   if (state.stage === "selection-theory" && academicChoice) {
     const focused = choiceId === "selection-theory-focus";
@@ -1662,58 +1934,21 @@ function advancePostCareerChoice(
     });
   }
   if (state.stage === "application") {
-    let applicationRoute: ApplicationRoute = "regular";
-    let applicationTarget: AdmissionTarget = "regular";
-    if (choiceId.startsWith("apply-recommend")) {
-      applicationRoute = "recommendation";
-      applicationTarget = choiceId.endsWith("qingbei") ? "qingbei" : "east-c9";
-    } else if (choiceId.startsWith("apply-exception")) {
-      applicationRoute = "exceptional";
-      applicationTarget = choiceId.endsWith("qingbei")
-        ? "qingbei"
-        : choiceId.endsWith("east")
-          ? "east-c9"
-          : "upper-985";
-    } else if (choiceId.startsWith("apply-ordinary")) {
-      applicationRoute = "ordinary-strong";
-      applicationTarget = choiceId.endsWith("east")
-        ? "east-c9"
-        : choiceId.endsWith("other")
-          ? "other-c9"
-          : "upper-985";
-    }
-    const targetName: Record<AdmissionTarget, string> = {
-      qingbei: "清北层级高校",
-      "east-c9": "华东C9层级高校",
-      "other-c9": "其他C9高校",
-      "upper-985": "中上游985高校",
-      regular: "普通高考志愿",
-    };
+    const option = applicationOptions(state.medalTier).find(o => o.id === choiceId);
+    if (!option && choiceId !== "apply-regular") return state;
+    const applicationRoute = option?.route ?? "regular";
+    const applicationTarget = option?.target ?? "regular";
+    const pick = option && placementFor(option.route, option.target, state.earlyWish, input);
+    if (option && !pick) return state;
+    const result = pick
+      ? `${option!.title} · ${pick.school} · ${pick.major}（${pick.city}）`
+      : "你收起报名表，准备等高考出分再填志愿。";
     return {
-      ...state,
-      applicationRoute,
-      applicationTarget,
-      stage:
-        applicationRoute === "recommendation"
-          ? "recommendation-choice"
-          : "second-review",
-      lastResult: `报名确认：${targetName[applicationTarget]} · ${
-        applicationRoute === "recommendation"
-          ? "保送接收"
-          : applicationRoute === "exceptional"
-            ? "竞赛破格强基"
-            : applicationRoute === "ordinary-strong"
-              ? "普通强基"
-              : "普通志愿"
-      }。选择已经锁定。`,
-      history: [
-        ...state.history,
-        applicationRoute === "recommendation"
-          ? `凭国家集训队资格选择由${targetName[applicationTarget]}保送接收。`
-          : applicationRoute === "regular"
-            ? "选择通过普通高考志愿申请高校。"
-            : `强基报名选择了${targetName[applicationTarget]}。`,
-      ],
+      ...state, applicationRoute, applicationTarget, horizon: undefined,
+      earlyWish: pick ? { city: pick.city, school: pick.school, major: pick.major } : undefined,
+      stage: applicationRoute === "recommendation" ? "recommendation-choice" : "second-review",
+      lastResult: result,
+      history: [...state.history, result],
     };
   }
   if (state.stage === "recommendation-choice" && academicChoice) {
@@ -1836,9 +2071,12 @@ function advancePostCareerChoice(
       "score-open-together": { san: 1, mindset: 4, familySupport: 4 },
       "score-open-alone": { san: 5, mindset: 4, familySupport: 1 },
     };
-    return update({ ...state, resumeStage: undefined }, { stage: state.resumeStage ?? stageAfterGaokao(state), ...scoreEffects[choiceId], result: academicChoice.result });
+    return update({ ...state, resumeStage: undefined }, {
+      stage: state.resumeStage ?? stageAfterGaokao(state), ...scoreEffects[choiceId], result: academicChoice.result,
+    });
   }
   if (state.stage === "strong-written") {
+    if (choiceId !== "written-normal" && choiceId !== "written-risk") return state;
     let writtenState = state;
     if (choiceId === "written-risk") {
       writtenState = {
@@ -1847,7 +2085,7 @@ function advancePostCareerChoice(
         san: round1(clamp(state.san - 3)),
       };
     }
-    const result = simulateStrongWritten(writtenState, `${seed}-${choiceId}`);
+    const result = simulateStrongWritten(writtenState, seed, choiceId);
     return {
       ...writtenState,
       strongResult: result,
@@ -1879,6 +2117,7 @@ function advancePostCareerChoice(
     });
   }
   if (state.stage === "strong-interview") {
+    if (choiceId !== "interview-honest" && choiceId !== "interview-polished") return state;
     const prepared =
       choiceId === "interview-polished"
         ? { ...state, interviewPrep: round1(clamp(state.interviewPrep + 8)) }
@@ -1897,17 +2136,13 @@ function advancePostCareerChoice(
     };
   }
   if (state.stage === "admission") {
-    const admission = resolveAdmission(state, seed);
-    if (state.nationalSelection.selected) {
-      return {
-        ...state,
-        admission,
-        stage: "international",
-        lastResult: admission.letter,
-        history: [...state.history, admission.letter],
-      };
+    if (choiceId !== "admission-open") return state;
+    if (state.applicationRoute === "regular" && state.gaokao && state.horizon?.applications?.length) {
+      const submitted = { ...state, lastResult: undefined };
+      return state.horizon.applications.includes("hk") && invitedToInterview(state, roll)
+        ? { ...submitted, stage: "horizon-interview" } : receiveReplies(submitted, input, roll);
     }
-    return { ...state, admission, ending: endingFor(state, admission, input, "", customizeEvent), stage: "ending", lastResult: admission.letter };
+    return acceptLetter(state, resolveAdmission(state, input), input, customizeEvent);
   }
   if (state.stage === "international" && academicChoice) {
     const result = internationalResult(state, seed);
@@ -1916,7 +2151,7 @@ function advancePostCareerChoice(
       internationalRank: result.rank,
       internationalMedal: result.medal,
     };
-    const admission = state.admission ?? resolveAdmission(state, seed);
+    const admission = state.admission ?? resolveAdmission(state, input);
     const next = {
       ...state, admission, nationalSelection, stage: "ending",
       lastResult: academicChoice.result,
@@ -2026,7 +2261,7 @@ export function postCareerDeveloperCatalog(): GameEvent[] {
     playerGender: "female",
     modules: [76, 72, 70, 68],
   };
-  const events: GameEvent[] = [];
+  const events: GameEvent[] = [...seniorFictionCatalog(), columnScene, deskGifts, faustRehearsal];
   events.push(dropoutReceiptEvent);
   const earlyReturn: PostCareerInput = { ...baseInput, retired: true, retiredWeek: 12, nationalRank: null, nationalMedal: undefined };
   const earlyState = createPostCareer(earlyReturn);
@@ -2047,12 +2282,17 @@ export function postCareerDeveloperCatalog(): GameEvent[] {
       clusterKey: "post-career-keepsake-letter", order: 9, timingNote: "曾写给未来自己且尚未拆信，高三期中前补交付一次",
     } });
   }
-  events.push(academicStoryEvent("first-review")!, academicStoryEvent("midterm")!);
+  events.push(withUKChoice(academicStoryEvent("first-review")!), academicStoryEvent("midterm")!, ...horizonCatalog());
   for (const familyProfileKey of ["anxious", "results", "longterm", "open"] as const) {
     events.push(academicStoryEvent("family-midterm", familyProfileKey)!, academicStoryEvent("score-release", familyProfileKey)!);
   }
 
   events.push(...examStoryCatalog(), ...endingStoryCatalog(), ...selectionStoryCatalog());
+  events.push(absenceEvent("midterm", { seniorMidtermAbsent: true })!);
+  for (const familyProfileKey of ["anxious", "results", "longterm", "open"] as const) {
+    events.push(absenceEvent("family-midterm", { seniorMidtermAbsent: true, familyProfileKey })!);
+  }
+  events.push(absenceEvent("selection-theory", { selectionAbsent: true })!, absenceEvent("selection-experiment", { selectionAbsent: true })!);
   return events;
 }
 

@@ -2,7 +2,7 @@ import type { NarrativeMemory } from "./narrative-causality";
 import type { RelationshipCandidate } from "./relationship-content";
 
 const firstEncounters = new Map([
-  ["blackout", "晚自习停电，TA打开手机手电，先照了照代谢图上没写完的地方。"],
+  ["blackout", "晚自习停电，TA拧亮了值日柜里的手电，先照了照代谢图上没写完的地方。"],
   ["last-supper", "食堂只剩一份夜宵，TA端着盘子先问你要不要分。"],
   ["lab-rain", "下雷雨时，TA会数闪电和雷声隔了多久，说每回都忍不住。"],
   ["wrong-song", "广播放旧歌，TA还能想起家附近常放那首歌的小店。"],

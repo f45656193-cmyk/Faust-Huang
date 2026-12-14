@@ -1,5 +1,5 @@
 import type { GameEffect, GameEvent, Rival } from "./game-data";
-import { acceptsConfession, defaultRelationship, normalizeRelationship, type DeepRelationship, type RelationshipCandidate, type RelationshipStoryContext } from "./relationship-content.ts";
+import { acceptsConfession, availableSilence, defaultRelationship, normalizeRelationship, type DeepRelationship, type RelationshipCandidate, type RelationshipStoryContext } from "./relationship-content.ts";
 
 export const externalRelationshipProfiles = {
   "rival-he": { key: "playful", impression: "开口前常先笑一下，接话快，也敢说有些玩笑接不住。" },
@@ -366,7 +366,7 @@ export function nextExternalRelationshipEvent(ctx: Context): GameEvent | null {
       ctx.storyTags.includes(`外省见面计划:${id}`) && ctx.pocketMoney >= 80 && ctx.familySupport >= 45 &&
       ctx.week - relation.lastMeaningfulWeek <= 3 && ctx.roll(`${id}:visit`) < 0.35)
       return makeEvent(candidate, "visit", ctx.week, true);
-    if (relation.route === "dating" && !seen("silence") && ctx.week - relation.lastMeaningfulWeek >= 6)
+    if (relation.route === "dating" && !seen("silence") && availableSilence(relation, ctx.week) >= 6)
       return makeEvent(candidate, "silence", ctx.week, true);
   }
   return null;

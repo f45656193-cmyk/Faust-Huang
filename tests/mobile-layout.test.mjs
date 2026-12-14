@@ -45,7 +45,7 @@ test("真题说明可展开，底栏适配安全区，桌面不显示手机快�
 test("要钱入口的三色分级读取同一申请概率，且标明参考金额", () => {
   assert.deepEqual([0.399, 0.4, 0.699, 0.7].map(allowanceChanceLevel).map(x => x.tone), ["low", "medium", "medium", "high"]);
   assert.match(page, /allowanceChanceLevel\(allowanceProjection\(typicalAllowance, playerStats\).successChance\)/);
-  assert.match(page, /当前家庭支持 \{formatNumber\(playerStats.familySupport\)\}[\s\S]*?data-tone=\{allowanceLevel.tone\}[\s\S]*?typicalAllowance.amount/);
+  assert.match(page, /当前亲子关系 \{formatNumber\(playerStats.familyBond\)\}[\s\S]*?data-tone=\{allowanceLevel.tone\}[\s\S]*?typicalAllowance.amount/);
 });
 
 test("商店右侧给出收支，暂时没有公开效果的道具仍保留风味", () => {
